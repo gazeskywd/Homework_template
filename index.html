@@ -385,7 +385,19 @@
           <button onclick="step(1)">Next</button>
         </div>
       </div>
-      <iframe id="frame" title="homework"></iframe>
+      <!-- allow: 과제 안에서 카메라(손 인식)와 소리 자동재생(유튜브), 전체화면을 쓸 수 있게 -->
+      <iframe
+        id="frame"
+        title="homework"
+        allow="
+          camera;
+          microphone;
+          autoplay;
+          fullscreen;
+          clipboard-read;
+          clipboard-write;
+        "
+      ></iframe>
     </div>
 
     <script>
@@ -402,7 +414,12 @@
           title: "Delete, Delete, Delete",
           folder: "02 Delete, delete, delete",
         },
-        { num: "03", title: "Ostraca", folder: "Ostraca" },
+        { num: "03", title: "Ostraca", folder: "03 Ostraca" },
+        {
+          num: "04",
+          title: "All-Nighter Jukebox",
+          folder: "04 All-Nighter Jukebox",
+        },
       ];
 
       let current = -1;
@@ -435,6 +452,7 @@
         document.getElementById("frame").src = w.folder + "/index.html";
         document.getElementById("now").textContent = w.num + " — " + w.title;
         document.body.classList.add("viewing");
+        document.getElementById("frame").onload = (e) => e.target.focus();
         history.replaceState(null, "", "#" + w.num); // 새로고침해도 이 과제가 열림
       }
 

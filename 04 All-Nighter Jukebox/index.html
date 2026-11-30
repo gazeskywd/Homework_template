@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>All-Nighter Jukebox</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+    />
+    <style>
+      body {
+        padding: 0;
+        margin: 0;
+        background-color: #f4f2ed;
+        overflow: hidden;
+        overscroll-behavior: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      canvas {
+        display: block;
+      }
+      /* 유튜브 플레이어: 곡이 나올 때만 작은 영상으로 보여요 */
+      #yt-wrap {
+        position: fixed;
+        width: 160px;
+        height: 90px;
+        z-index: 5;
+        overflow: hidden;
+        visibility: hidden;
+        opacity: 0;
+        transition: opacity 0.4s;
+      }
+      #yt-wrap.on {
+        visibility: visible;
+        opacity: 1;
+      }
+      #yt-wrap iframe {
+        width: 100%;
+        height: 100%;
+        display: block;
+        border: 0;
+      }
+    </style>
+    <script src="../p5.min.js"></script>
+    <!-- ml5 handPose (안에서 MediaPipe Hands를 씀) -->
+    <script src="https://unpkg.com/ml5@1/dist/ml5.min.js"></script>
+    <script src="sketch.js"></script>
+    <script src="https://www.youtube.com/iframe_api"></script>
+  </head>
+  <body>
+    <main></main>
+    <div id="yt-wrap"><div id="yt"></div></div>
+  </body>
+</html>
