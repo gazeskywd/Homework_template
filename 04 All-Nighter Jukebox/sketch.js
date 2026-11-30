@@ -36,7 +36,8 @@ const CONFIG = {
   GRAB_HOLD: 350, // 주먹을 이만큼(ms) 쥐고 있어야 재생
   GRAB_FROM_OPEN: 1200, // 주먹 쥐기 직전 이 시간(ms) 안에 손을 펴고 있었어야 함
   THUMB_HOLD: 600,
-  PAPER: 1, // 종이 질감 세기 (0이면 없음, 1.5면 진하게)                       // 엄지 척을 이만큼(ms) 들고 있으면 좋아요
+  PAPER: 1,
+  SHOW_VIDEO: false, // false면 카메라 영상은 숨기고 손의 점과 선만 보여줘요 (true면 영상도)                              // 종이 질감 세기 (0이면 없음, 1.5면 진하게)                       // 엄지 척을 이만큼(ms) 들고 있으면 좋아요
 
   SEED_DAYS: 40,
   // 유튜브 밖(이 페이지)에서도 재생되는 영상만 골랐어요 (2026.11.30 확인)
@@ -2345,20 +2346,39 @@ function drawCamera(x, y, w, h) {
   c.beginPath();
   c.rect(x, y, w, h);
   c.clip();
-  if (Hand.video) {
+  // 영상 대신 남색 판 + 옅은 격자 (손이 화면 어디쯤 있는지 가늠할 수 있게)
+  if (CONFIG.SHOW_VIDEO && Hand.video) {
     push();
     translate(x + w, y);
     scale(-1, 1);
     image(Hand.video, 0, 0, w, h);
     pop();
+  } else {
+    block(x, y, w, h, NIGHT);
+    push();
+    noStroke();
+    fill(255, 255, 255, 40);
+    const g = w / 8;
+    for (let gx = x + g / 2; gx < x + w; gx += g)
+      for (let gy = y + g / 2; gy < y + h; gy += g) circle(gx, gy, 1.6);
+    pop();
   }
   const hd = Hand.hands[0];
+  if (!(hd && hd.keypoints && hd.keypoints.length >= 21) && Hand.video)
+    txt("손을 카메라 앞에 보여 주세요", x + w / 2, y + h / 2, {
+      size: 11,
+      w: 500,
+      align: CENTER,
+      valign: CENTER,
+      color: "#A9B0E6",
+    });
   if (hd && hd.keypoints && hd.keypoints.length >= 21) {
     const sx = w / VW,
       sy = h / VH,
       kp = hd.keypoints;
     stroke(255);
-    strokeWeight(1);
+    strokeWeight(1.6);
+    strokeCap(ROUND);
     for (const chn of [
       [0, 1, 2, 3, 4],
       [0, 5, 6, 7, 8],
@@ -2376,7 +2396,7 @@ function drawCamera(x, y, w, h) {
         );
     noStroke();
     fill(255);
-    for (const k of kp) circle(x + k.x * sx, y + k.y * sy, 3);
+    for (const k of kp) circle(x + k.x * sx, y + k.y * sy, 4);
     // 손바닥 가운데 + 주먹을 쥐는 동안 차오르는 고리
     const p = Hand.palmOf(kp),
       px = x + p.x * sx,
