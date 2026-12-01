@@ -17,6 +17,7 @@
 //   · (판 고르기 화면) 동전을 끌어 넣어야 판을 돌리고 카메라를 켤 수 있음. 동전 하나 = 판 하나
 //   · 엄지와 검지로 집기 → 맨 위 판 고르기 (동전을 씀)
 //   · 엄지 척 (곡이 나오는 동안, 어느 화면에서나) → 그 곡을 넣은 친구에게 좋아요
+//  소리: 동전 · 판 넘김 · 판 고르기 · 좋아요 · 곡 실림 (CONFIG.SFX_VOLUME)
 //  마우스
 //   · 휠·끌기·방향키로 판 돌리기, 판·곡 누르기, 재생/다음/볼륨, ⌘V로 유튜브 링크 넣기
 // ═══════════════════════════════════════════════════════════
@@ -37,6 +38,7 @@ const CONFIG = {
   GRAB_FROM_OPEN: 1200, // 주먹 쥐기 직전 이 시간(ms) 안에 손을 펴고 있었어야 함
   THUMB_HOLD: 600,
   PAPER: 1,
+  SFX_VOLUME: 0.5, // 효과음 크기 (0이면 끔)
   SHOW_VIDEO: false, // false면 카메라 영상은 숨기고 손의 점과 선만 보여줘요 (true면 영상도)                              // 종이 질감 세기 (0이면 없음, 1.5면 진하게)                       // 엄지 척을 이만큼(ms) 들고 있으면 좋아요
 
   SEED_DAYS: 40,
@@ -898,6 +900,7 @@ const App = {
     t.likes = uniq([...(t.likes || []), this.me]);
     Store.save();
     this.likeAt = millis();
+    Sfx.like();
     toast(`${t.by}에게 좋아요를 보냈어요`);
   },
   toggleCam() {
@@ -1075,6 +1078,7 @@ const App = {
     this.refresh();
     this.turnTo(this.keys.indexOf(today));
     popup({ kind: "ok", msg: "오늘 밤 판에 실었어요", track, img });
+    Sfx.add();
     try {
       const res = await fetch(
         `https://noembed.com/embed?url=${encodeURIComponent("https://www.youtube.com/watch?v=" + id)}`,
@@ -1185,6 +1189,7 @@ function linesOf(s, w, size) {
 }
 // 판 고르기 화면에서 판을 고르면 동전 하나를 씀
 function playFront(idx = 0) {
+  Sfx.select();
   if (App.page === "pick") App.credit = Math.max(0, (App.credit || 0) - 1);
   App.loadRecord(App.frontKey(), idx);
   App.go("home");
@@ -1192,9 +1197,120 @@ function playFront(idx = 0) {
 const canPick = () => App.page === "pick" && (App.credit || 0) > 0;
 
 // ═══════════════════════════════════════════════════════════
+//  소리 — 파일 없이 Web Audio로 직접 만든 기계 소리 (작게)
+//   coin   동전이 구멍으로 떨어져 안에서 구르는 소리
+//   flip   판이 한 장 넘어갈 때 '탁'
+//   select 판을 고르면 기계가 '철컥' 움직이고 바늘이 내려앉는 소리
+//   like   좋아요 '띵'
+//   add    곡이 실릴 때 짧은 두 음
+// ═══════════════════════════════════════════════════════════
+const Sfx = {
+  ctx: null,
+  out: null,
+  init() {
+    if (this.ctx) {
+      if (this.ctx.state === "suspended") this.ctx.resume();
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.out = this.ctx.createGain();
+    this.out.gain.value = CONFIG.SFX_VOLUME;
+    this.out.connect(this.ctx.destination);
+  },
+  ok() {
+    return this.ctx && this.ctx.state === "running" && CONFIG.SFX_VOLUME > 0;
+  },
+  // 짧은 금속음: 주파수 몇 개를 겹쳐 빠르게 사라지게
+  ping(t, freqs, dur, gain) {
+    const c = this.ctx;
+    for (const f of freqs) {
+      const o = c.createOscillator(),
+        g = c.createGain();
+      o.type = "sine";
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(gain, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g);
+      g.connect(this.out);
+      o.start(t);
+      o.stop(t + dur + 0.02);
+    }
+  },
+  // 짧은 잡음 (나무·플라스틱이 부딪히는 소리)
+  knock(t, freq, dur, gain, q = 2) {
+    const c = this.ctx,
+      n = Math.floor(c.sampleRate * dur),
+      buf = c.createBuffer(1, n, c.sampleRate),
+      d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++)
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const s = c.createBufferSource(),
+      f = c.createBiquadFilter(),
+      g = c.createGain();
+    s.buffer = buf;
+    f.type = "bandpass";
+    f.frequency.value = freq;
+    f.Q.value = q;
+    g.gain.value = gain;
+    s.connect(f);
+    f.connect(g);
+    g.connect(this.out);
+    s.start(t);
+  },
+  coin() {
+    if (!this.ok()) return;
+    const t = this.ctx.currentTime;
+    this.ping(t, [2350, 3520, 5100], 0.35, 0.18); // 구멍에 닿는 '칭'
+    [0.16, 0.27, 0.35, 0.41].forEach((dt, i) => {
+      // 안에서 떨어지며 구르는 소리
+      this.ping(t + dt, [1700 - i * 180, 2600 - i * 200], 0.08, 0.07 / (i + 1));
+      this.knock(t + dt, 2400, 0.04, 0.25 / (i + 1), 4);
+    });
+    this.knock(t + 0.5, 180, 0.12, 0.5, 1); // 바닥에 '툭'
+  },
+  flip() {
+    if (!this.ok()) return;
+    const t = this.ctx.currentTime;
+    this.knock(t, 1400 + Math.random() * 300, 0.035, 0.35, 3);
+    this.knock(t + 0.012, 420, 0.06, 0.25, 2);
+  },
+  select() {
+    if (!this.ok()) return;
+    const t = this.ctx.currentTime;
+    this.knock(t, 260, 0.14, 0.7, 1.5); // 기계가 '철'
+    this.knock(t + 0.09, 900, 0.07, 0.45, 3); //        '컥'
+    this.knock(t + 0.75, 3000, 0.02, 0.2, 2); // 바늘이 판에 닿는 '틱'
+    const c = this.ctx; // 판 위 잡음 '지직' 1초
+    for (let k = 0; k < 14; k++)
+      this.knock(
+        t + 0.8 + Math.random() * 1.0,
+        3500 + Math.random() * 2500,
+        0.006,
+        0.12 * Math.random(),
+        6,
+      );
+  },
+  like() {
+    if (this.ok()) this.ping(this.ctx.currentTime, [1568, 2352], 0.6, 0.12);
+  },
+  add() {
+    if (!this.ok()) return;
+    const t = this.ctx.currentTime;
+    this.ping(t, [1318], 0.25, 0.1);
+    this.ping(t + 0.11, [1975], 0.4, 0.1);
+  },
+};
+
+// ═══════════════════════════════════════════════════════════
 //  p5
 // ═══════════════════════════════════════════════════════════
 function setup() {
+  ["pointerdown", "keydown"].forEach((ev) =>
+    window.addEventListener(ev, () => Sfx.init(), { capture: true }),
+  );
   createCanvas(windowWidth, windowHeight);
   pixelDensity(Math.min(2, displayDensity()));
   window.addEventListener("error", (e) => (App.err = e.message));
@@ -1440,6 +1556,15 @@ function stepMotion() {
   }
   if (App.whoT < 0.002) App.whoT = 0;
   if (!App.drag) App.rot = ease(App.rot, App.target, 0.15);
+  // 판이 한 장 지나갈 때마다 '탁'
+  const ri = Math.round(App.rot);
+  if (
+    App.lastRi !== undefined &&
+    ri !== App.lastRi &&
+    (App.page === "pick" || App.page === "home")
+  )
+    Sfx.flip();
+  App.lastRi = ri;
   if (App.pendingPlay && millis() >= App.pendingPlay.at) {
     const p = App.pendingPlay;
     App.pendingPlay = null;
@@ -2119,8 +2244,8 @@ function drawCoin() {
   ellipse(C.x, C.y, d * 0.8 * sq, d * 0.8);
   pop();
   if (sq > 0.5)
-    txt("YJ", C.x, C.y + 1, {
-      size: Math.round(d * 0.26),
+    txt(App.me, C.x, C.y + 1, {
+      size: Math.round(d * 0.28), // 동전에는 듣는 사람의 이니셜
       w: 700,
       ls: 0.02,
       align: CENTER,
@@ -2167,6 +2292,7 @@ function dropCoin(x, y) {
     C = App.coin;
   C.held = null;
   if (!sp || !inR(sp.slot, x, y)) return; // 구멍 밖이면 제자리로 굴러감
+  Sfx.coin(); // 놓는 순간 '칭' — 구멍으로 떨어지는 애니메이션과 맞춤
   C.ins = {
     t0: millis(),
     x,
