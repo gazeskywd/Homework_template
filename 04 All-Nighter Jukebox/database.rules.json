@@ -1,0 +1,29 @@
+{
+  "rules": {
+    "crate": {
+      ".read": true,
+      "nights": {
+        "$night": {
+          ".write": "$night.matches(/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/)",
+          "tracks": {
+            "$t": {
+              ".validate": "newData.hasChildren(['id', 'by', 'at'])",
+              "id": { ".validate": "newData.isString() && newData.val().length === 11" },
+              "by": { ".validate": "newData.val().matches(/^(jy|hj|sm|dw|yn)$/)" }
+            }
+          },
+          "status": {
+            "$name": { ".validate": "$name.matches(/^(jy|hj|sm|dw|yn)$/)" }
+          }
+        }
+      },
+      ".write": "!data.exists()"
+    },
+    "remote": {
+      "$room": {
+        ".read": true,
+        ".write": "$room.matches(/^[A-Z2-9]{4}$/)"
+      }
+    }
+  }
+}
