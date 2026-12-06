@@ -101,6 +101,9 @@ const Store = {
     try { this.data = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { this.data = null; }
     if (!this.data || !this.data.nights) { this.data = { nights: {}, heard: [] }; this.seed(); this.save(); }
     if (!this.data.heard) this.data.heard = [];
+    // 예전 이니셜로 남은 기록(내가 들은 곡 · 오늘 밤 섞은 판)도 새 이니셜로
+    this.data.heard.forEach((h) => (h.by = renameOld(h.by)));
+    if (this.data.mix) this.data.mix.picks.forEach((t) => { t.by = renameOld(t.by); if (t.likes) t.likes = uniq(t.likes.map(renameOld)); });
   },
   save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); } catch (e) {} },
   night(k, create) { let n = this.data.nights[k]; if (!n && create) n = this.data.nights[k] = { tracks: [] }; return n || null; },
@@ -141,6 +144,7 @@ const Store = {
   },
   // 클라우드에서 받은 밤들로 바꿔 끼움. 곡은 {키: 곡} → 넣은 시간 순 배열, 좋아요는 {이름: true} → 이름 배열
   fromCloud(v) {
+    if (Cloud.on && migrateCloud(v)) return; // 예전 이니셜이 남아 있으면 바꿔서 다시 올림 → 곧바로 고친 데이터가 다시 들어옴
     const nights = {};
     for (const [k, n] of Object.entries(v || {})) {
       const tracks = Object.entries(n.tracks || {}).map(([key, t]) => ({ ...t, _k: key, likes: t.likes ? Object.keys(t.likes) : undefined })).sort((a, b) => (a.at || 0) - (b.at || 0));
@@ -1953,6 +1957,24 @@ const Cloud = {
     this.db.ref(`remote/${this.room}/state`).set({ ...st, at: Date.now() });
   },
 };
+// ───────── 이니셜 바꾸기: 예전 기록의 sm · dw · yn을 새 이니셜로 (hj · jy는 그대로) ─────────
+const OLD_NAMES = { sm: "hl", dw: "hy", yn: "sj" };
+const renameOld = (n) => OLD_NAMES[n] || n;
+function migrateCloud(v) {
+  let changed = false;
+  for (const [k, n] of Object.entries(v || {})) {
+    let dirty = false;
+    const fixed = JSON.parse(JSON.stringify(n));
+    for (const t of Object.values(fixed.tracks || {})) {
+      if (OLD_NAMES[t.by]) { t.by = renameOld(t.by); dirty = true; }
+      if (t.likes) for (const old of Object.keys(t.likes)) if (OLD_NAMES[old]) { t.likes[renameOld(old)] = true; delete t.likes[old]; dirty = true; }
+    }
+    if (fixed.status) for (const old of Object.keys(fixed.status)) if (OLD_NAMES[old]) { fixed.status[renameOld(old)] = fixed.status[old]; delete fixed.status[old]; dirty = true; }
+    if (dirty) { Cloud.db.ref(`crate/nights/${k}`).set(fixed); changed = true; }
+  }
+  if (changed) { delete Store.data.mix; Cloud.loaded = false; } // 오늘 밤 판도 새 이니셜로 다시 섞기
+  return changed;
+}
 // 이 컴퓨터의 방 번호 (헷갈리는 글자 0·O·1·I 없이 네 글자). 한 번 만들면 계속 같음
 function roomCode() {
   let r = null; try { r = localStorage.getItem("yajak-room"); } catch (e) {}
@@ -1960,7 +1982,7 @@ function roomCode() {
   return r;
 }
 // v: 리모컨 화면을 고칠 때마다 올림 → QR 주소가 바뀌어서 폰이 예전 파일(캐시)을 쓰지 않음
-const REMOTE_VERSION = 37;
+const REMOTE_VERSION = 38;
 function remoteURL() { return `${new URL("remote.html", location.href).href.split("?")[0]}?room=${Cloud.room}&v=${REMOTE_VERSION}`; }
 
 // 폰에서 온 명령을 컴퓨터에서 실행
