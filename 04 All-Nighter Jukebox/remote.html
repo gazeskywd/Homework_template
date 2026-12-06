@@ -4,63 +4,104 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#111111" />
-    <title>All-Nighter Jukebox — 리모컨</title>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>All-Nighter Jukebox</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css" />
     <style>
       :root {
-        --ink: #111111; --paper: #f5f2ea; --mute: #7e7a72; --line: #d3cdc0;
+        --ink: #111111; --paper: #f5f2ea; --dim: rgba(245, 242, 234, 0.55); --faint: rgba(245, 242, 234, 0.14); --card: #1b1b1b;
         --mauve: #d98cf0; --green: #4aa67a; --yellow: #f5c84c; --lblue: #bedcdc; --orange: #e9724a;
-        --pad: 20px;
+        --tint: #3a3a3a; --pad: 24px;
       }
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-      html, body { margin: 0; background: var(--paper); color: var(--ink); }
-      body { font-family: "Kigsans", "Wanted Sans Variable", "Pretendard", system-ui, sans-serif; font-weight: 500; font-size: 16px; line-height: 1.55; letter-spacing: -0.01em; }
-      main { max-width: 480px; margin: 0 auto; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
-      section { padding: 22px var(--pad); border-top: 1px solid var(--line); }
-      .label { font-size: 13px; color: var(--mute); letter-spacing: 0; margin: 0 0 8px; }
-      h1 { font-size: 18px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
-      header { display: flex; justify-content: space-between; align-items: baseline; padding: calc(18px + env(safe-area-inset-top)) var(--pad) 18px; }
-      .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #bbb; margin-right: 6px; vertical-align: 1px; }
-      .dot.on { background: var(--green); }
-      .small { font-size: 13px; color: var(--mute); }
-      button, input { font: inherit; letter-spacing: inherit; }
-      .pill { border: 1.5px solid var(--ink); background: transparent; color: var(--ink); border-radius: 999px; padding: 9px 16px; cursor: pointer; }
-      .pill.on { background: var(--ink); color: var(--paper); }
-      .row { display: flex; gap: 8px; flex-wrap: wrap; }
-      /* 지금 나오는 곡 */
-      .now { background: var(--ink); color: var(--paper); padding: 24px var(--pad) 22px; }
-      .now .label { color: #a8a39a; }
-      .now .title { font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; margin: 0 0 8px; word-break: keep-all; }
-      .now .meta { color: #a8a39a; margin: 0; }
-      .controls { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; margin-top: 20px; }
-      .big { border: 0; border-radius: 16px; padding: 16px 8px; font-size: 17px; cursor: pointer; }
-      .big:active { transform: scale(0.97); }
-      .b-play { background: var(--yellow); color: var(--ink); }
-      .b-next { background: #2a2a2a; color: var(--paper); }
-      .b-like { background: var(--mauve); color: var(--ink); }
-      .b-like.done { background: #2a2a2a; color: var(--mauve); }
-      .vol { display: flex; align-items: center; gap: 12px; margin-top: 14px; color: #a8a39a; }
-      .vol button { width: 44px; height: 36px; border-radius: 999px; border: 1.5px solid #555; background: transparent; color: var(--paper); font-size: 18px; }
-      /* 입력 */
-      .field { width: 100%; border: 0; border-bottom: 1.5px solid var(--ink); background: transparent; padding: 8px 0; font-size: 17px; outline: none; border-radius: 0; }
-      .field::placeholder { color: #aaa59b; }
-      .send { margin-top: 12px; background: var(--ink); color: var(--paper); border: 0; border-radius: 999px; padding: 11px 18px; cursor: pointer; }
-      /* 친구들 */
-      .friends { list-style: none; margin: 0; padding: 0; }
-      .friends li { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: start; padding: 10px 0; }
-      .friends li + li { border-top: 1px solid var(--line); }
-      .who { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 600; }
-      .friends .st { font-weight: 600; }
-      .friends .memo { color: var(--mute); font-size: 14px; }
-      /* 처음: 방 번호 · 이름 */
-      .gate { padding: 40px var(--pad); }
-      .gate h2 { font-size: 30px; font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; margin: 0 0 24px; }
-      .code { font-size: 40px; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 500; }
-      .names { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-      .names button { aspect-ratio: 1; border: 0; border-radius: 50%; font-size: 18px; font-weight: 600; cursor: pointer; }
-      .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); background: var(--ink); color: var(--paper); padding: 12px 18px; border-radius: 999px; font-size: 14px; opacity: 0; transition: 0.3s; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-      .toast.on { opacity: 1; transform: translate(-50%, 0); }
+      html, body { margin: 0; background: var(--ink); color: var(--paper); }
+      body { font-family: "Kigsans", "Wanted Sans Variable", "Pretendard", system-ui, sans-serif; font-weight: 500; font-size: 16px; line-height: 1.5; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; }
+      button, input { font: inherit; letter-spacing: inherit; color: inherit; }
+      button { cursor: pointer; }
+      main { max-width: 480px; margin: 0 auto; }
       [hidden] { display: none !important; }
+      svg { display: block; }
+
+      /* ── 재생 화면: 곡을 넣은 친구 색이 위에서 은은하게 ── */
+      .player { position: relative; padding: calc(14px + env(safe-area-inset-top)) var(--pad) 28px; }
+      .player::before { content: ""; position: absolute; inset: 0 0 -80px; background: linear-gradient(180deg, var(--tint) 0%, rgba(17, 17, 17, 0) 100%); opacity: 0.55; transition: background 0.8s; z-index: -1; }
+      .top { display: flex; justify-content: space-between; align-items: center; height: 44px; }
+      .top .from { text-align: center; flex: 1; font-size: 12px; line-height: 1.4; color: var(--dim); }
+      .top .from b { display: block; color: var(--paper); font-weight: 600; font-size: 13px; }
+      .icon-btn { width: 40px; height: 40px; border: 0; background: transparent; display: grid; place-items: center; padding: 0; }
+      .room { font-size: 12px; color: var(--dim); width: 40px; text-align: right; white-space: nowrap; }
+      .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #555; margin-right: 4px; vertical-align: 2px; }
+      .dot.on { background: var(--green); }
+
+      .art { position: relative; margin: 22px auto 30px; width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--tint); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+      .art.paused { transform: scale(0.86); }
+      .art img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.34); /* 유튜브 썸네일 위아래 검은 띠 가리기 */ }
+      .art .empty { position: absolute; inset: 0; display: grid; place-items: center; }
+      .art .empty span { width: 46%; aspect-ratio: 1; border-radius: 50%; background: rgba(17, 17, 17, 0.85); display: grid; place-items: center; color: var(--paper); font-size: 15px; }
+
+      .meta { display: flex; align-items: flex-start; gap: 12px; }
+      .meta .text { flex: 1; min-width: 0; }
+      .title { font-size: 23px; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; margin: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: keep-all; }
+      .sub { margin: 4px 0 0; color: var(--dim); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .heart { width: 44px; height: 44px; margin-top: -4px; border: 0; background: transparent; display: grid; place-items: center; transition: transform 0.2s; }
+      .heart:active { transform: scale(0.85); }
+      .heart.on svg path { fill: var(--mauve); stroke: var(--mauve); }
+
+      .bar { margin-top: 22px; }
+      .track { position: relative; height: 4px; border-radius: 2px; background: var(--faint); overflow: hidden; }
+      .track i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--paper); border-radius: 2px; }
+      .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); margin-top: 8px; font-variant-numeric: tabular-nums; }
+
+      .controls { display: flex; justify-content: space-between; align-items: center; margin: 14px 12px 0; }
+      .ctl { width: 56px; height: 56px; border: 0; background: transparent; display: grid; place-items: center; border-radius: 50%; }
+      .ctl:active { background: var(--faint); }
+      .play { width: 76px; height: 76px; border-radius: 50%; border: 0; background: var(--paper); color: var(--ink); display: grid; place-items: center; transition: transform 0.15s; }
+      .play:active { transform: scale(0.92); }
+
+      .vol { display: flex; align-items: center; gap: 12px; margin-top: 26px; color: var(--dim); }
+      input[type="range"] { -webkit-appearance: none; appearance: none; flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(var(--paper), var(--paper)) 0 / var(--v, 80%) 100% no-repeat, var(--faint); outline: none; }
+      input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--paper); border: 0; }
+      input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--paper); border: 0; }
+      .warn { margin: 14px 0 0; font-size: 13px; color: var(--yellow); text-align: center; }
+
+      /* ── 아래 칸들 ── */
+      .sheet { padding: 8px var(--pad) calc(40px + env(safe-area-inset-bottom)); }
+      .card { background: var(--card); border-radius: 18px; padding: 20px; margin-top: 14px; }
+      .card h2 { font-size: 17px; font-weight: 600; margin: 0 0 14px; letter-spacing: -0.01em; display: flex; justify-content: space-between; align-items: baseline; }
+      .card h2 small { font-size: 13px; font-weight: 500; color: var(--dim); }
+      .list { list-style: none; margin: 0; padding: 0; }
+      .list li { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; padding: 9px 0; }
+      .chip { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--ink); }
+      .list .t { min-width: 0; }
+      .list .t b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .list .t span { display: block; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .list .r { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+      .empty-note { color: var(--dim); font-size: 14px; margin: 0; }
+
+      /* 나: 상태는 누르는 즉시 바뀜, 메모는 입력 후 완료 */
+      .me { border-bottom: 1px solid var(--faint); padding-bottom: 16px; margin-bottom: 6px; }
+      .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: #262626; border-radius: 12px; padding: 3px; margin-top: 12px; }
+      .seg button { border: 0; background: transparent; border-radius: 9px; padding: 9px 0; font-size: 14px; color: var(--dim); transition: background 0.2s, color 0.2s; }
+      .seg button.on { background: var(--paper); color: var(--ink); }
+      .line { display: flex; gap: 8px; margin-top: 12px; }
+      .field { flex: 1; min-width: 0; border: 0; border-radius: 12px; background: #262626; padding: 12px 14px; font-size: 15px; outline: none; }
+      .field::placeholder { color: rgba(245, 242, 234, 0.35); }
+      .go { border: 0; border-radius: 12px; background: var(--paper); color: var(--ink); padding: 0 16px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+      .foot { text-align: center; margin-top: 26px; }
+      .foot button { border: 0; background: transparent; color: var(--dim); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+
+      /* ── 처음: 방 번호 · 이름 ── */
+      .gate { min-height: 100svh; padding: calc(60px + env(safe-area-inset-top)) var(--pad) 40px; display: flex; flex-direction: column; }
+      .gate .brand { font-size: 14px; color: var(--dim); margin: 0 0 40px; }
+      .gate h2 { font-size: 32px; font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; margin: 0 0 32px; }
+      .code { width: 100%; border: 0; border-bottom: 2px solid var(--paper); background: transparent; font-size: 48px; letter-spacing: 0.25em; text-transform: uppercase; padding: 4px 0; outline: none; border-radius: 0; }
+      .gate .go { margin-top: 24px; padding: 14px 22px; align-self: flex-start; }
+      .names { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+      .names button { aspect-ratio: 1; border: 0; border-radius: 50%; font-size: 19px; font-weight: 600; color: var(--ink); }
+
+      .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 16px); background: var(--paper); color: var(--ink); padding: 12px 18px; border-radius: 999px; font-size: 14px; opacity: 0; transition: 0.3s; max-width: 88vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 5; }
+      .toast.on { opacity: 1; transform: translate(-50%, 0); }
     </style>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
@@ -68,65 +109,82 @@
   </head>
   <body>
     <main>
-      <header>
-        <h1>All-Nighter Jukebox</h1>
-        <span class="small"><span class="dot" id="dot"></span><span id="roomLabel">리모컨</span></span>
-      </header>
-
-      <!-- 설정이 없을 때 -->
       <div class="gate" id="noConfig" hidden>
+        <p class="brand">All-Nighter Jukebox</p>
         <h2>아직 Firebase가<br />연결되지 않았어요</h2>
-        <p class="small">firebase-config.js에 설정을 붙여 넣은 뒤 다시 열어 주세요.</p>
       </div>
 
-      <!-- 방 번호 넣기 -->
       <div class="gate" id="askRoom" hidden>
-        <h2>컴퓨터 화면의<br />방 번호를 넣어 주세요</h2>
-        <input class="field code" id="roomInput" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD" />
-        <button class="send" id="roomGo">연결하기</button>
+        <p class="brand">All-Nighter Jukebox</p>
+        <h2>컴퓨터 화면의<br />방 번호</h2>
+        <input class="code" id="roomInput" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="····" />
+        <button class="go" id="roomGo">연결하기</button>
       </div>
 
-      <!-- 이름 고르기 -->
       <div class="gate" id="askName" hidden>
+        <p class="brand">All-Nighter Jukebox</p>
         <h2>누구의 폰인가요?</h2>
         <div class="names" id="names"></div>
       </div>
 
-      <!-- 리모컨 -->
       <div id="app" hidden>
-        <div class="now">
-          <p class="label" id="nowLabel">지금 나오는 곡</p>
-          <p class="title" id="title">아직 조용해요</p>
-          <p class="meta" id="meta">&nbsp;</p>
-          <div class="controls">
-            <button class="big b-play" id="bPlay">재생</button>
-            <button class="big b-next" id="bNext">다음 곡</button>
-            <button class="big b-like" id="bLike">좋아요 ♥</button>
+        <!-- 재생 화면 -->
+        <section class="player">
+          <div class="top">
+            <span class="room"><span class="dot" id="dot"></span><span id="roomLabel"></span></span>
+            <div class="from" id="from"></div>
+            <span style="width: 40px"></span>
           </div>
-          <div class="vol"><button id="vDown">−</button><span id="vol">음량 —</span><button id="vUp">+</button></div>
+          <div class="art paused" id="art"><img id="cover" alt="" hidden /><div class="empty" id="artEmpty"><span>조용해요</span></div></div>
+          <div class="meta">
+            <div class="text">
+              <p class="title" id="title">아직 조용해요</p>
+              <p class="sub" id="sub">&nbsp;</p>
+            </div>
+            <button class="heart" id="bLike" aria-label="좋아요">
+              <svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.6-9.2C1 8.2 2.9 4.5 6.6 4.5c2.2 0 3.7 1.3 4.4 2.6.7-1.3 2.2-2.6 4.4-2.6 3.7 0 5.6 3.7 4.2 6.8-2.1 4.6-9.6 9.2-9.6 9.2z" fill="none" stroke="#f5f2ea" stroke-width="1.8" stroke-linejoin="round" /></svg>
+            </button>
+          </div>
+          <div class="bar">
+            <div class="track"><i id="fill"></i></div>
+            <div class="times"><span id="tPos">0:00</span><span id="tLeft">-0:00</span></div>
+          </div>
+          <div class="controls">
+            <button class="ctl" id="bPrev" aria-label="이전 곡"><svg width="30" height="30" viewBox="0 0 24 24" fill="#f5f2ea"><path d="M6 5h2v14H6zM20 5.5v13L9.5 12z" /></svg></button>
+            <button class="play" id="bPlay" aria-label="재생"><svg id="iPlay" width="30" height="30" viewBox="0 0 24 24" fill="#111"><path d="M8 5.5v13L19 12z" /></svg><svg id="iPause" hidden width="28" height="28" viewBox="0 0 24 24" fill="#111"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg></button>
+            <button class="ctl" id="bNext" aria-label="다음 곡"><svg width="30" height="30" viewBox="0 0 24 24" fill="#f5f2ea"><path d="M16 5h2v14h-2zM4 5.5v13L14.5 12z" /></svg></button>
+          </div>
+          <div class="vol">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z" /></svg>
+            <input type="range" id="vol" min="0" max="100" step="5" value="80" />
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none" /><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke-linecap="round" /></svg>
+          </div>
+          <p class="warn" id="warn" hidden>유튜브 밖에서 재생이 막힌 곡이에요 · 컴퓨터에서 확인해 주세요</p>
+        </section>
+
+        <div class="sheet">
+          <div class="card">
+            <h2>다음 곡 <small id="qCount"></small></h2>
+            <ul class="list" id="queue"></ul>
+          </div>
+
+          <div class="card">
+            <h2>오늘 밤 <small id="closes"></small></h2>
+            <div class="me">
+              <ul class="list" id="meRow"></ul>
+              <div class="seg" id="seg"></div>
+              <div class="line"><input class="field" id="memo" maxlength="24" placeholder="지금 하는 작업 한 줄" enterkeyhint="done" /><button class="go" id="memoGo" hidden>저장</button></div>
+            </div>
+            <ul class="list" id="friends"></ul>
+          </div>
+
+          <div class="card">
+            <h2>곡 넣기 <small id="left"></small></h2>
+            <div class="line"><input class="field" id="link" inputmode="url" autocomplete="off" placeholder="유튜브 링크" enterkeyhint="send" /><button class="go" id="sendLink">넣기</button></div>
+          </div>
+
+          <div class="foot"><button id="change">다른 방 · 다른 이름으로</button></div>
         </div>
-
-        <section>
-          <p class="label">내 상태</p>
-          <div class="row" id="statusRow"></div>
-          <input class="field" id="memo" maxlength="24" placeholder="지금 하는 작업 한 줄" style="margin-top: 14px" />
-          <button class="send" id="sendStatus">상태 바꾸기</button>
-        </section>
-
-        <section>
-          <p class="label">곡 넣기 · 오늘 <span id="left">5</span>곡 더 넣을 수 있어요</p>
-          <input class="field" id="link" inputmode="url" autocomplete="off" placeholder="유튜브 링크 붙여 넣기" />
-          <button class="send" id="sendLink">오늘 밤 판에 넣기</button>
-        </section>
-
-        <section>
-          <p class="label">오늘 밤</p>
-          <ul class="friends" id="friends"></ul>
-        </section>
-
-        <section>
-          <button class="pill" id="change">다른 방 · 다른 이름</button>
-        </section>
       </div>
     </main>
     <div class="toast" id="toast"></div>
@@ -134,31 +192,32 @@
     <script>
       // ── 앱과 같은 규칙 ──────────────────────────────
       const FRIENDS = ["jy", "hj", "sm", "dw", "yn"];
-      const COL = { jy: "var(--mauve)", hj: "var(--green)", sm: "var(--yellow)", dw: "var(--lblue)", yn: "var(--orange)" };
+      const COL = { jy: "#d98cf0", hj: "#4aa67a", sm: "#f5c84c", dw: "#bedcdc", yn: "#e9724a" };
       const STATUS = { work: "작업 중", break: "잠깐 쉬는 중", sleep: "자러 감" };
       const MAX = 5, NIGHT_ENDS_AT = 5;
       const pad2 = (n) => String(n).padStart(2, "0");
-      function nightKey() { const d = new Date(Date.now() - NIGHT_ENDS_AT * 3600e3); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
-      const time = (ts) => { const d = new Date(ts); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+      const nightKey = () => { const d = new Date(Date.now() - NIGHT_ENDS_AT * 3600e3); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+      const clock = (ts) => { const d = new Date(ts); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+      const mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${pad2(Math.floor(Math.max(0, s) % 60))}`;
+      const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
       const $ = (id) => document.getElementById(id);
       const show = (id) => ["noConfig", "askRoom", "askName", "app"].forEach((k) => ($(k).hidden = k !== id));
       let toastT;
       function toast(msg) { $("toast").textContent = msg; $("toast").classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.remove("on"), 2600); }
+      function closesIn() { const c = new Date(); c.setHours(NIGHT_ENDS_AT, 0, 0, 0); if (c <= new Date()) c.setDate(c.getDate() + 1); const l = c - new Date(), h = Math.floor(l / 3600e3), m = Math.floor((l % 3600e3) / 60e3); return `새벽 5시까지 ${h ? `${h}시간 ` : ""}${m}분`; }
 
       // ── 방 번호 · 이름 (폰에 기억) ──────────────────
       const q = new URLSearchParams(location.search);
       let room = (q.get("room") || localStorage.getItem("yajak-remote-room") || "").toUpperCase();
       let me = localStorage.getItem("yajak-remote-me");
-      let db, state = {}, tonight = {}, chosen = null, beat;
+      let db, state = {}, stateAt = 0, tonight = {}, beat, volTimer, volDragging = false;
 
-      if (!window.FIREBASE_CONFIG || !window.firebase) show("noConfig");
-      else { firebase.initializeApp(window.FIREBASE_CONFIG); db = firebase.database(); start(); }
 
       function start() {
         db.ref(".info/connected").on("value", (s) => $("dot").classList.toggle("on", !!s.val()));
         if (!/^[A-Z2-9]{4}$/.test(room)) { show("askRoom"); return; }
         localStorage.setItem("yajak-remote-room", room);
-        $("roomLabel").textContent = `방 ${room}`;
+        $("roomLabel").textContent = room;
         if (!FRIENDS.includes(me)) { show("askName"); return; }
         connect();
       }
@@ -167,58 +226,107 @@
       $("names").onclick = (e) => { const n = e.target.dataset.n; if (!n) return; me = n; localStorage.setItem("yajak-remote-me", me); start(); };
       $("change").onclick = () => { localStorage.removeItem("yajak-remote-room"); localStorage.removeItem("yajak-remote-me"); location.href = location.pathname; };
 
-      // ── 연결: 컴퓨터 상태 · 오늘 밤 데이터 읽기, 살아 있다는 표시 보내기 ──
+      // ── 연결 ────────────────────────────────────────
       function connect() {
         show("app");
-        db.ref(`remote/${room}/state`).on("value", (s) => { state = s.val() || {}; render(); });
-        db.ref(`crate/nights/${nightKey()}`).on("value", (s) => { tonight = s.val() || {}; render(); });
         let lastNote = 0;
-        db.ref(`remote/${room}/state/note`).on("value", (s) => { const n = s.val(); if (n && n.at > lastNote && Date.now() - n.at < 8000) { if (lastNote) toast(n.text); lastNote = n.at; } else if (n) lastNote = n.at; });
+        db.ref(`remote/${room}/state`).on("value", (s) => {
+          state = s.val() || {}; stateAt = Date.now();
+          const n = state.note; if (n && n.at > lastNote) { if (lastNote && Date.now() - n.at < 8000) toast(n.text); lastNote = n.at; }
+          render();
+        });
+        db.ref(`crate/nights/${nightKey()}`).on("value", (s) => { tonight = s.val() || {}; render(); });
         const alive = () => db.ref(`remote/${room}/phone`).set({ name: me, at: Date.now() });
         alive(); clearInterval(beat); beat = setInterval(alive, 10e3);
         document.addEventListener("visibilitychange", () => { if (!document.hidden) alive(); });
+        setInterval(tick, 500);
       }
-      // 명령 보내기: 컴퓨터가 받아서 실행하고 지움
+      // 명령은 컴퓨터가 받아서 실행하고 지움
       const send = (type, extra = {}) => db.ref(`remote/${room}/cmds`).push({ type, from: me, at: Date.now(), ...extra });
+      const live = () => state.at && Date.now() - state.at < 6 * 3600e3;
 
       $("bPlay").onclick = () => send("toggle");
       $("bNext").onclick = () => send("next");
-      $("bLike").onclick = () => { if (state.by === me) { toast("내가 넣은 곡이에요"); return; } send("like"); };
-      $("vDown").onclick = () => send("vol", { d: -10 });
-      $("vUp").onclick = () => send("vol", { d: 10 });
-      $("sendLink").onclick = () => {
+      $("bPrev").onclick = () => send("prev");
+      $("bLike").onclick = () => {
+        if (!state.title) return;
+        if (state.by === me) { toast("내가 넣은 곡이에요"); return; }
+        if ((state.liked || []).includes(me)) return;
+        $("bLike").classList.add("on"); send("like");
+      };
+      $("vol").oninput = (e) => { volDragging = true; paintVol(e.target.value); clearTimeout(volTimer); volTimer = setTimeout(() => { send("vol", { v: Number(e.target.value) }); volDragging = false; }, 250); };
+      const paintVol = (v) => $("vol").style.setProperty("--v", `${v}%`);
+
+      // 내 상태: 누르면 바로 저장. 메모는 '저장' 또는 완료 키
+      function myStatus() { return (tonight.status || {})[me]; }
+      function setStatus(s, memo) {
+        const e = myStatus(), now = Date.now();
+        db.ref(`crate/nights/${nightKey()}/status/${me}`).set({ s, memo: memo ?? (e ? e.memo || "" : ""), at: e ? e.at : now, last: now });
+        if (state.me === me) send("status", { s, memo: memo ?? (e ? e.memo || "" : "") }); // 내 컴퓨터면 화면도 같이 바뀜
+      }
+      $("seg").innerHTML = Object.entries(STATUS).map(([k, v]) => `<button data-s="${k}">${v}</button>`).join("");
+      $("seg").onclick = (e) => { const s = e.target.dataset.s; if (!s) return; setStatus(s); toast(STATUS[s]); };
+      $("memo").oninput = () => ($("memoGo").hidden = ($("memo").value.trim() === ((myStatus() || {}).memo || "")));
+      const saveMemo = () => { const e = myStatus(); setStatus(e ? e.s : "work", $("memo").value.trim().slice(0, 24)); $("memoGo").hidden = true; $("memo").blur(); toast("메모를 바꿨어요"); };
+      $("memoGo").onclick = saveMemo;
+      $("memo").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) saveMemo(); };
+
+      const addLink = () => {
         const v = $("link").value.trim();
         if (!/(youtu\.be\/|youtube\.com\/)/.test(v)) { toast("유튜브 링크가 아니에요"); return; }
-        send("add", { link: v }); $("link").value = ""; toast("보냈어요. 컴퓨터가 확인하고 있어요");
+        if (!live()) { toast("컴퓨터 주크박스가 켜져 있어야 넣을 수 있어요"); return; }
+        send("add", { link: v }); $("link").value = ""; $("link").blur(); toast("보냈어요 · 컴퓨터가 확인하고 있어요");
       };
-      $("statusRow").innerHTML = Object.entries(STATUS).map(([k, v]) => `<button class="pill" data-s="${k}">${v}</button>`).join("");
-      $("statusRow").onclick = (e) => { const s = e.target.dataset.s; if (!s) return; chosen = s; renderStatus(); };
-      $("sendStatus").onclick = () => { if (!chosen) { toast("상태를 골라 주세요"); return; } send("status", { s: chosen, memo: $("memo").value.trim().slice(0, 24) }); };
+      $("sendLink").onclick = addLink;
+      $("link").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) addLink(); };
 
-      function renderStatus() { [...$("statusRow").children].forEach((b) => b.classList.toggle("on", b.dataset.s === chosen)); }
-
+      // ── 그리기 ──────────────────────────────────────
       function render() {
-        const st = tonight.status || {}, tracks = Object.values(tonight.tracks || {});
-        // 지금 나오는 곡
-        const on = state.at && Date.now() - state.at < 6 * 3600e3;
-        $("nowLabel").textContent = !on ? "컴퓨터가 아직 꺼져 있어요" : state.me ? `지금 나오는 곡 · ${state.me}의 주크박스` : "지금 나오는 곡";
-        $("title").textContent = on && state.title ? state.title : "아직 조용해요";
-        $("meta").textContent = on && state.title ? `${state.by}  ·  ${state.idx + 1}/${state.total}${state.blocked ? "  ·  유튜브에서만 재생돼요" : ""}` : " ";
-        $("bPlay").textContent = state.sounding ? "일시정지" : "재생";
+        const on = live(), has = on && !!state.title;
+        document.documentElement.style.setProperty("--tint", has ? COL[state.by] || "#3a3a3a" : "#3a3a3a");
+        $("from").innerHTML = !on ? "<b>컴퓨터가 꺼져 있어요</b>" : state.me ? `<span>${esc(state.me)}의 주크박스에서</span><b>${esc(state.record || "재생 대기 중")}</b>` : "<b>컴퓨터에서 이름을 골라 주세요</b>";
+        // 커버: 유튜브 썸네일
+        const img = $("cover");
+        if (has && state.id) { const src = `https://img.youtube.com/vi/${state.id}/hqdefault.jpg`; if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; } img.hidden = false; $("artEmpty").hidden = true; }
+        else { img.hidden = true; $("artEmpty").hidden = false; }
+        $("art").classList.toggle("paused", !state.sounding);
+        $("title").textContent = has ? state.title : "아직 조용해요";
+        $("sub").textContent = has ? `${state.by}  ·  ${state.idx + 1}/${state.total}` : on ? "재생을 누르면 맨 위 판부터 나와요" : " ";
         const liked = (state.liked || []).includes(me);
-        $("bLike").textContent = liked ? `♥ ${(state.liked || []).length}` : "좋아요 ♥";
-        $("bLike").classList.toggle("done", liked);
-        $("vol").textContent = on ? `음량 ${state.vol}` : "음량 —";
-        // 내 상태 (처음 한 번은 지금 상태로 채움)
-        const mine = st[me];
-        if (!chosen && mine) { chosen = mine.s; renderStatus(); if (!$("memo").value) $("memo").value = mine.memo || ""; }
-        $("left").textContent = Math.max(0, MAX - tracks.filter((t) => t.by === me).length);
-        // 친구들
-        $("friends").innerHTML = FRIENDS.map((f) => {
-          const e = st[f];
-          return `<li><span class="who" style="background:${COL[f]}">${f}</span><span><span class="st">${e ? STATUS[e.s] : "아직 안 왔어요"}</span>${e && e.memo ? `<br><span class="memo">${e.memo.replace(/</g, "&lt;")}</span>` : ""}</span><span class="small">${e ? time(e.at) : ""}</span></li>`;
-        }).join("");
+        $("bLike").classList.toggle("on", liked);
+        $("bLike").style.visibility = has && state.by !== me ? "visible" : "hidden";
+        $("iPlay").hidden = !!state.sounding; $("iPause").hidden = !state.sounding;
+        $("warn").hidden = !state.blocked;
+        if (!volDragging && state.vol != null) { $("vol").value = state.vol; paintVol(state.vol); }
+        tick();
+        // 다음 곡
+        const qu = has ? state.queue || [] : [];
+        $("qCount").textContent = has ? `${state.total - state.idx - 1}곡 남음` : "";
+        $("queue").innerHTML = qu.length ? qu.map((t, i) => `<li><span class="chip" style="background:${COL[t.by]}">${esc(t.by)}</span><span class="t"><b>${t.title ? esc(t.title) : "· · ·"}</b><span>${t.title ? `${esc(t.by)}가 넣은 곡` : "들어 보면 제목이 보여요"}</span></span><span class="r">${state.idx + i + 2}</span></li>`).join("") : `<p class="empty-note">${has ? "이 곡이 판의 마지막이에요" : "곡이 나오면 다음 곡이 여기 보여요"}</p>`;
+        // 오늘 밤: 나 + 친구들
+        const st = tonight.status || {}, mine = st[me], tracks = Object.values(tonight.tracks || {});
+        $("closes").textContent = closesIn();
+        $("meRow").innerHTML = row(me, mine, "나");
+        [...$("seg").children].forEach((b) => b.classList.toggle("on", !!mine && b.dataset.s === mine.s));
+        if (document.activeElement !== $("memo")) { $("memo").value = mine ? mine.memo || "" : ""; $("memoGo").hidden = true; }
+        $("friends").innerHTML = FRIENDS.filter((f) => f !== me).map((f) => row(f, st[f])).join("");
+        $("left").textContent = `오늘 ${Math.max(0, MAX - tracks.filter((t) => t.by === me).length)}곡 더`;
       }
+      function row(f, e, label) {
+        const name = label ? `${f} · ${label}` : f;
+        return `<li><span class="chip" style="background:${COL[f]};${e && e.s === "sleep" ? "opacity:.45" : ""}">${f}</span><span class="t"><b>${e ? STATUS[e.s] : "아직 안 왔어요"}</b><span>${e && e.memo ? esc(e.memo) : esc(name)}</span></span><span class="r">${e ? clock(e.at) : ""}</span></li>`;
+      }
+      // 재생 막대: 컴퓨터가 알려 준 위치에서 시간이 흐른 만큼 앞으로
+      function tick() {
+        const has = live() && state.title && state.dur > 0;
+        const pos = has ? Math.min(state.dur, state.pos + (state.sounding ? (Date.now() - stateAt) / 1000 : 0)) : 0;
+        $("fill").style.width = has ? `${(pos / state.dur) * 100}%` : "0";
+        $("tPos").textContent = mmss(pos); $("tLeft").textContent = has ? `-${mmss(state.dur - pos)}` : "-0:00";
+      }
+
+      // 시작 (모든 함수가 준비된 뒤에)
+      if (!window.FIREBASE_CONFIG || !window.firebase) show("noConfig");
+      else { firebase.initializeApp(window.FIREBASE_CONFIG); db = firebase.database(); start(); }
     </script>
   </body>
 </html>

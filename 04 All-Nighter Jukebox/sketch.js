@@ -365,6 +365,7 @@ const Player = {
   stateOf() { return this.ready ? this.yt.getPlayerState() : -2; },
   progress() { try { const d = this.yt.getDuration(); return d ? constrain(this.yt.getCurrentTime() / d, 0, 1) : 0; } catch (e) { return 0; } },
   title() { try { return this.yt.getVideoData().title; } catch (e) { return ""; } },
+  times() { try { return { pos: Math.floor(this.yt.getCurrentTime() || 0), dur: Math.floor(this.yt.getDuration() || 0) }; } catch (e) { return { pos: 0, dur: 0 }; } },
   // 넣기 전에 확인: 이 페이지 안에서 재생되는 영상인지 (안 보이는 작은 플레이어로 잠깐 틀어 봄)
   probe(id) {
     return new Promise((resolve) => {
@@ -1255,7 +1256,7 @@ function drawTicker() {
   if (a < 0.01) return;
   const today = nightKeyOf(), st = Store.status(today), awake = Store.awake(today);
   const t = App.playing && Store.tracks(App.playing.key)[App.playing.idx];
-  const bits = [Cloud.on ? (Cloud.connected ? "● 다섯 명이 같이 보는 중" : "○ 연결 끊김 — 다시 잇는 중") : "이 브라우저에만 저장 중", `${keyLabel(today)}`, ...awake.map((f) => `${f} ${st[f] ? STATUS[st[f].s] : "작업 중"}${st[f] && st[f].memo ? ` — ${st[f].memo}` : ""}`), `새벽 5시까지 ${closesIn()}`];
+  const bits = [Cloud.on ? (Cloud.connected ? `● 실시간 연결됨 · 깨어 있는 사람 ${awake.length}명` : "○ 연결 끊김 — 다시 잇는 중") : "이 브라우저에만 저장 중", `${keyLabel(today)}`, ...awake.map((f) => `${f} ${st[f] ? STATUS[st[f].s] : "작업 중"}${st[f] && st[f].memo ? ` — ${st[f].memo}` : ""}`), `새벽 5시까지 ${closesIn()}`];
   if (!awake.length) bits.splice(2, 0, "아직 아무도 없어요");
   if (t) bits.push(`지금 ${t.title} — ${t.by}`);
   const unit = bits.join("     ✦     ") + "     ✦     ";
@@ -1940,7 +1941,10 @@ const Cloud = {
   pushState() {
     if (!this.on || millis() - this.lastPush < 300) return;
     const p = App.playing, t = p && Store.tracks(p.key)[p.idx], today = nightKeyOf(), mine = Store.status(today)[App.me];
-    const st = { me: App.page === "who" ? null : App.me, page: App.page, title: t ? (t.pending ? "제목 불러오는 중" : t.title) : null, by: t ? t.by : null, key: p ? p.key : null, idx: p ? p.idx : null, total: p ? Store.tracks(p.key).length : 0,
+    const all = p ? Store.tracks(p.key) : [], heard = Store.heardIds(), tm = t ? Player.times() : { pos: 0, dur: 0 };
+    const queue = p ? all.slice(p.idx + 1, p.idx + 6).map((q) => ({ by: q.by, title: heard.has(q.id) ? q.title : null })) : [];
+    const st = { me: App.page === "who" ? null : App.me, page: App.page, id: t ? t.id : null, title: t ? (t.pending ? "제목 불러오는 중" : t.title) : null, by: t ? t.by : null, key: p ? p.key : null, idx: p ? p.idx : null, total: all.length,
+      record: p ? (p.key === today ? "오늘 밤 판" : `${keyLabel(p.key)}의 판`) : null, pos: tm.pos, dur: tm.dur, queue,
       sounding: App.sounding(), blocked: !!App.blocked, liked: t ? t.likes || [] : [], vol: App.volume, status: mine ? mine.s : null, memo: mine ? mine.memo || "" : "", breakEnd: App.breakEnd || null, note: App.note || null };
     const sig = JSON.stringify(st);
     if (sig === this.lastState) return;
@@ -1964,8 +1968,9 @@ const Remote = {
     switch (c.type) {
       case "toggle": if (App.playing) App.togglePause(); else App.loadRecord(App.frontKey(), 0); break;
       case "next": App.nextTrack(); break;
+      case "prev": if (App.playing) App.playTrack(App.playing.key, Math.max(0, App.playing.idx - 1)); break;
       case "like": App.like(who); break;
-      case "vol": App.setVolume(App.volume + (c.d || 0)); break;
+      case "vol": App.setVolume(c.v != null ? c.v : App.volume + (c.d || 0)); break;
       case "add": App.addFromLink(c.link || "", who); break;
       case "status":
         if (who === App.me) { // 내 컴퓨터를 내 폰으로: 화면도 같이 바뀜
