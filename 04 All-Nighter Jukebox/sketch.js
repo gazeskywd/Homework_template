@@ -24,7 +24,7 @@
 
 const CONFIG = {
   ME: "jy",
-  FRIENDS: ["jy", "hj", "sm", "dw", "yn"], // 모두 두 글자 이니셜 (jy가 나)
+  FRIENDS: ["jy", "hl", "hj", "hy", "sj"], // 모두 두 글자 이니셜 (jy가 나)
   MAX_TRACKS_PER_NIGHT: 5,               // 한 사람이 하룻밤에 넣을 수 있는 곡 (= 동전 5개)
   NIGHT_ENDS_AT: 5,                      // 새벽 5시에 오늘 밤 판이 닫힘
   MIX_DAYS: 7, MIX_SIZE: 8,              // 오늘 밤 판: 최근 7일 동안 친구들이 넣은 곡에서 8곡
@@ -63,9 +63,9 @@ const MAUVE = "#D98CF0", GREEN = "#4AA67A", YELLOW = "#F5C84C", LBLUE = "#BEDCDC
 const VIOLET = INK, DEEP = "#1C1C1C", LEMON = YELLOW, LILAC = LBLUE, TANG = ORANGE, PINK = MAUVE, SKY = LBLUE; // 예전 이름은 새 팔레트로
 const NIGHT = INK, MINT = GREEN, CORAL = MAUVE;
 const PAIRS = [[YELLOW, INK], [MAUVE, GREEN], [LBLUE, ORANGE], [GREEN, YELLOW], [ORANGE, LBLUE], [SAND, MAUVE]];
-const FRIEND_COL = { jy: MAUVE, hj: GREEN, sm: YELLOW, dw: LBLUE, yn: ORANGE };
+const FRIEND_COL = { jy: MAUVE, hl: GREEN, hj: YELLOW, hy: LBLUE, sj: ORANGE };
 // 이름 고르는 화면: [바탕, 도형 색, 도형]
-const WHO_COL = { jy: [MAUVE, GREEN, "circle"], hj: [GREEN, YELLOW, "cross"], sm: [YELLOW, ORANGE, "square"], dw: [LBLUE, MAUVE, "arch"], yn: [ORANGE, LBLUE, "diamond"] };
+const WHO_COL = { jy: [MAUVE, GREEN, "circle"], hl: [GREEN, YELLOW, "cross"], hj: [YELLOW, ORANGE, "square"], hy: [LBLUE, MAUVE, "arch"], sj: [ORANGE, LBLUE, "diamond"] };
 const STATUS = { work: "작업 중", break: "잠깐 쉬는 중", sleep: "자러 감" };
 const MEMO_EX = ["포트폴리오 3/10", "렌더 걸어 둠", "졸전 포스터 시안", "타이포 과제 9시 마감", "모델링 중… 살려줘", "레퍼런스 찾는 중", "영상 편집 2차", "도면 다시 그리는 중"];
 const FONT = "Pretendard", MONO = "IBM Plex Mono", M = 32;
@@ -94,7 +94,7 @@ function parseYouTubeId(t) {
 }
 
 // ───────── 저장 (이 브라우저에만) ─────────
-const STORE_KEY = "yajak-crate-v7"; // 이름을 이니셜로 바꿔서 새로 채움
+const STORE_KEY = "yajak-crate-v8"; // 이름을 이니셜로 바꿔서 새로 채움
 const Store = {
   data: null,
   load() {
@@ -1960,7 +1960,7 @@ function roomCode() {
   return r;
 }
 // v: 리모컨 화면을 고칠 때마다 올림 → QR 주소가 바뀌어서 폰이 예전 파일(캐시)을 쓰지 않음
-const REMOTE_VERSION = 36;
+const REMOTE_VERSION = 37;
 function remoteURL() { return `${new URL("remote.html", location.href).href.split("?")[0]}?room=${Cloud.room}&v=${REMOTE_VERSION}`; }
 
 // 폰에서 온 명령을 컴퓨터에서 실행
