@@ -506,7 +506,9 @@ const App = {
     else this.go("checkin");
   },
   confirmCheckin() {
-    const memo = (this.memoEl ? this.memoEl.value : "").trim().slice(0, 24), s = this.chkS || "work";
+    const s = this.chkS || "work", prev = Store.status(nightKeyOf())[this.me];
+    // 작업 중이면 입력한 한 줄, 쉬거나 자러 갈 땐 하던 작업 메모를 그대로 둠
+    const memo = s === "work" ? (this.memoEl ? this.memoEl.value : "").trim().slice(0, 24) : prev ? prev.memo || "" : "";
     Store.setStatus(nightKeyOf(), this.me, s, memo);
     if (this.memoEl) this.memoEl.blur();
     // 작업 중 → 주크박스 / 잠깐 쉬는 중 → 쉬는 시간 화면(타이머) / 자러 감 → 잘 자요 화면(음악 끔)
@@ -1749,10 +1751,13 @@ function drawCheckin(live) {
   }
   y += bs * 2.15 + bs * 1.3;
   // 메모 (진짜 입력칸은 placeMemo가 이 자리에 얹음)
-  y += lab("지금 하는 작업 한 줄", P2, y, soft);
-  const ms = Math.round(Math.min(T.L * 1.35, H * 0.04));
-  App.L.memo = { x: P2, y, w: Math.min(colW, 620), h: ms * 1.9, size: ms };
-  y += ms * 1.9 + bs * 1.4;
+  // 작업 한 줄은 '작업 중'일 때만 (쉬거나 자러 갈 땐 적을 게 없으니 칸을 숨김)
+  if (App.chkS === "work") {
+    y += lab("지금 하는 작업 한 줄", P2, y, soft);
+    const ms = Math.round(Math.min(T.L * 1.35, H * 0.04));
+    App.L.memo = { x: P2, y, w: Math.min(colW, 620), h: ms * 1.9, size: ms };
+    y += ms * 1.9 + bs * 1.4;
+  } else { App.L.memo = null; y += bs * 0.4; }
   const goLabel = App.chkS === "sleep" ? "자러 갈게요 →" : App.chkS === "break" ? "쉬는 시간 시작 →" : "주크박스 켜기 →";
   btn(goLabel, P2, y, { size: Math.round(bs * 1.1), fill: LEMON, color: INK, hover: PAPER, fn: live ? () => App.confirmCheckin() : null });
   // 오른쪽: 먼저 와 있는 친구들
