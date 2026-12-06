@@ -766,6 +766,9 @@ function setup() {
   Hand.on("like", () => { if (App.page === "home" || App.page === "pick") App.like(); });
   window.addEventListener("wheel", (e) => {
     if (App.page === "receipt") { App.rcScroll = Math.max(0, (App.rcScroll || 0) + e.deltaY * 0.6); return; }
+    // 주크박스 화면에서 곡 목록 위면: 판을 돌리지 않고 목록을 스크롤
+    const Ls = App.L.list;
+    if (App.page === "home" && App.zoom < 0.05 && Ls && Ls.max > 0 && inR(Ls, mouseX, mouseY)) { App.dTarget = constrain((App.dTarget || 0) + e.deltaY, 0, Ls.max); return; }
     if (App.page !== "home" && !canPick()) return;
     const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     if (Math.abs(d) > 6 && millis() - (App.lastWheel || 0) > 110) { App.lastWheel = millis(); App.turn(d > 0 ? 1 : -1); }
@@ -966,6 +969,11 @@ function lab(s, x, y, color) {
   txt(s, x, y, { size: 13, w: 500, ls: 0.005, color: color || MUTE });
   return LABH;
 }
+// 카메라 화면 오른쪽 위 모서리의 작은 '끄기' (어두운 화면 위 종이색 알약)
+function camOff(x, y, w, live) {
+  const s = 12, bw = tw("끄기", s, false, false, 0, 500) + s * 1.6, bh = s * 2, m = 8;
+  btn("끄기", x + w - m - bw, y + m, { size: s, fill: "rgba(245,242,234,0.92)", color: INK, hover: YELLOW, fn: live ? () => App.toggleCam() : null });
+}
 // 기호 버튼 (폰 리모컨과 같은 모양): prev · next · play · pause · heart
 //  가운데 (cx, cy), 지름 d. o.fill(동그라미 바탕) · o.color(기호 색) · o.on(하트 채움) · o.hover
 function icon(kind, cx, cy, d, o = {}) {
@@ -1054,16 +1062,36 @@ function drawPanels(live) {
   txt(fk === today ? "오늘 밤 판" : `${keyLabel(fk || today)}의 판`, D.x + P, dy, { size: T.M, w: 600 });
   const dy2 = dy + T.M * 1.4;
   txt(`${Store.people(fk || today).join(", ")}  ·  ${tracks.length}곡`, D.x + P, dy2, { size: T.L, color: dim });
-  const ly0 = dy2 + lhL + T.L * 0.8, rows = Math.max(0, Math.floor((D.y + D.h - P - ly0) / lhL));
+  // 곡 목록: 칸보다 길면 마우스 휠로 스크롤 (위아래 끝은 흐리게, 오른쪽에 가는 막대)
+  const ly0 = dy2 + lhL + T.L * 0.8, listH = Math.max(0, D.y + D.h - P * 0.6 - ly0), fullH = tracks.length * lhL;
+  const maxS = Math.max(0, fullH - listH);
+  if (App.dKey !== fk) { App.dKey = fk; App.dScroll = App.dTarget = 0; }
+  // 재생 중인 곡이 바뀌면 그 줄이 보이게
+  const pi = App.playing && App.playing.key === fk ? App.playing.idx : -1;
+  if (pi !== App.dFollow) { App.dFollow = pi; if (pi >= 0) { const py = pi * lhL; if (py < App.dTarget || py + lhL > App.dTarget + listH) App.dTarget = py - listH / 2 + lhL / 2; } }
+  App.dTarget = constrain(App.dTarget || 0, 0, maxS); App.dScroll = ease(App.dScroll || 0, App.dTarget, 0.25);
+  App.L.list = { x: D.x, y: ly0, w: D.w, h: listH, max: maxS };
   const c1 = D.x + P + tw("00", T.L) + T.L * 0.9, c2 = c1 + Math.max(...CONFIG.FRIENDS.map((f) => tw(f, T.L))) + T.L * 0.9;
-  tracks.slice(0, rows).forEach((t, i) => {
-    const y = ly0 + i * lhL, now = App.playing && App.playing.key === fk && App.playing.idx === i, known = heard.has(t.id) || now;
+  const g = drawingContext; g.save(); g.beginPath(); g.rect(D.x, ly0 - 4, D.w, listH + 4); g.clip();
+  tracks.forEach((t, i) => {
+    const y = ly0 + i * lhL - App.dScroll;
+    if (y < ly0 - lhL || y > ly0 + listH) return;
+    const now = pi === i, known = heard.has(t.id) || now;
     txt(now ? "▶" : pad2(i + 1), D.x + P, y, { size: T.L, color: now ? INK : dim });
     txt(t.by, c1, y, { size: T.L, w: 600 });
     const like = (t.likes || []).length ? `  ♥${t.likes.length}` : "";
-    txt(fitText((known ? t.title : "· · ·") + like, D.x + D.w - P - c2, T.L), c2, y, { size: T.L, color: known ? INK : dim });
+    txt(fitText((known ? t.title : "· · ·") + like, D.x + D.w - P - c2 - 10, T.L), c2, y, { size: T.L, color: known ? INK : dim });
   });
-  if (tracks.length > rows && rows > 0) txt(`외 ${tracks.length - rows}곡`, D.x + P, ly0 + rows * lhL, { size: T.S, color: dim });
+  g.restore();
+  if (maxS > 1) {
+    // 가려진 쪽 끝을 바탕색으로 흐리게
+    const fade = (y0, up) => { const gr = g.createLinearGradient(0, y0, 0, y0 + (up ? lhL : -lhL)); gr.addColorStop(0, D.bg); gr.addColorStop(1, "rgba(190,220,220,0)"); g.fillStyle = gr; g.fillRect(D.x, up ? y0 : y0 - lhL, D.w, lhL); };
+    if (App.dScroll > 2) fade(ly0 - 4, true);
+    if (App.dScroll < maxS - 2) fade(ly0 + listH, false);
+    // 스크롤 막대
+    const bh = Math.max(24, listH * (listH / fullH)), by = ly0 + (listH - bh) * (App.dScroll / maxS);
+    rblock(D.x + D.w - P * 0.45, ly0, 3, listH, "rgba(17,17,17,0.08)"); rblock(D.x + D.w - P * 0.45, by, 3, bh, "rgba(17,17,17,0.45)");
+  }
 
   // C — 지금 나오는 곡 (보라 면, 흰 글씨, 아주 크게)
   const C = L.C, cw = C.w - P * 2, t = App.playing && Store.tracks(App.playing.key)[App.playing.idx], soft = "#A8A39A";
@@ -1078,8 +1106,13 @@ function drawPanels(live) {
     if (App.sounding()) CONFIG.FRIENDS.forEach((f, i) => { const k = Math.abs(Math.sin(millis() * 0.006 + i * 1.3)); push(); noStroke(); fill(FRIEND_COL[f]); circle(C.x + C.w - P - (4 - i) * T.L * 0.9 - T.L * 0.3, C.y + P + 10 - k * 8, T.L * 0.55); pop(); });
     const o = { size: Math.round(T.L * 0.85), line: PAPER, color: PAPER, hover: LEMON }, d = Math.round(bh * 1.15), cyB = by + bh / 2;
     let bx = C.x + P;
-    if (App.blocked) bx += btn("유튜브에서 듣기 ↗", bx, by, { ...o, fill: LEMON, line: null, color: INK, fn: live ? () => App.openOnYouTube() : null }) + T.L * 0.6;
-    else {
+    if (App.blocked) {
+      // 올린 사람이 '다른 사이트에서 재생'을 막아 둔 영상 → 여기선 소리가 안 나요. 유튜브에서 듣거나 다음 곡으로
+      txt("유튜브 밖에서는 재생이 막힌 곡이에요", C.x + P, by - lhL * 0.9, { size: T.S, color: LEMON });
+      icon("prev", bx + d * 0.45, cyB, d * 0.9, { fn: live ? () => App.prevTrack() : null });
+      const yw = btn("유튜브에서 듣기 ↗", bx + d * 0.9 + 4, by, { ...o, fill: LEMON, line: null, color: INK, fn: live ? () => App.openOnYouTube() : null });
+      icon("next", bx + d * 0.9 + 4 + yw + 4 + d * 0.45, cyB, d * 0.9, { fn: live ? () => App.nextTrack() : null });
+    } else {
       // ⏮ ▶/❚❚ ⏭ — 가운데 재생은 종이색 동그라미
       icon("prev", bx + d * 0.45, cyB, d * 0.9, { fn: live ? () => App.prevTrack() : null });
       icon(App.sounding() ? "pause" : "play", bx + d * 0.9 + d * 0.6, cyB, d * 1.2, { fill: PAPER, color: INK, fn: live ? () => App.togglePause() : null });
@@ -1121,10 +1154,9 @@ function drawPanels(live) {
   const camY = top2 + lab("카메라", rx, top2), camH = Math.min(below - LABH, colW * 0.75), camW = camH / 0.75;
   if (Hand.camOn) {
     drawCamera(rx, camY, camW, camH);
-    const offX = rx + labW("카메라") + 8;
-    const offW = btn("끄기", offX, top2 - 6, { size: 12, line: INK, color: INK, fn: live ? () => App.toggleCam() : null });
+    camOff(rx, camY, camW, live);
     const hot = Hand.flash.type === "like" && millis() - Hand.flash.at < 900;
-    if (E.x + E.w - P - tw("엄지 척 = 좋아요", 12) > offX + offW + 16) txt("엄지 척 = 좋아요", E.x + E.w - P, top2, { size: 12, align: RIGHT, color: hot ? TANG : MUTE });
+    if (E.x + E.w - P - tw("엄지 척 = 좋아요", 12) > rx + labW("카메라") + 16) txt("엄지 척 = 좋아요", E.x + E.w - P, top2, { size: 12, align: RIGHT, color: hot ? TANG : MUTE });
   } else {
     const r = { x: rx, y: camY, w: camW, h: camH }, ov = live && inR(r, mouseX, mouseY);
     rblock(rx, camY, camW, camH, ov ? INK : GREY, 14);
@@ -1224,9 +1256,9 @@ function drawPickOverlay(live) {
   const cw = Math.min(220, width * 0.17), ch = cw * 0.75, cx = P, cy = height - P - ch, ly = cy - 12 * 1.75;
   const paid = (App.credit || 0) > 0, camOk = paid || Hand.camOn;
   lab("카메라", cx, ly, INK);
-  tag(Hand.camOn ? "끄기" : "켜기", cx + labW("카메라") + 10, ly, { size: 12, w: 600, ls: 0.02, color: camOk ? INK : "#B07CC8", fn: live && camOk ? () => App.toggleCam() : null });
+
   block(cx, cy, cw, ch, Hand.camOn ? INK : "#E6E3DC");
-  if (Hand.camOn) drawCamera(cx, cy, cw, ch);
+  if (Hand.camOn) { drawCamera(cx, cy, cw, ch); camOff(cx, cy, cw, live); }
   else {
     const r = { x: cx, y: cy, w: cw, h: ch };
     if (paid) {
@@ -2044,7 +2076,7 @@ function roomCode() {
   return r;
 }
 // v: 리모컨 화면을 고칠 때마다 올림 → QR 주소가 바뀌어서 폰이 예전 파일(캐시)을 쓰지 않음
-const REMOTE_VERSION = 41;
+const REMOTE_VERSION = 42;
 function remoteURL() { return `${new URL("remote.html", location.href).href.split("?")[0]}?room=${Cloud.room}&v=${REMOTE_VERSION}`; }
 
 // 폰에서 온 명령을 컴퓨터에서 실행
