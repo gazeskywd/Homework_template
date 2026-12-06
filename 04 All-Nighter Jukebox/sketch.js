@@ -15,7 +15,8 @@
 //  손 (판 고르기 화면에서 '카메라'를 켰을 때만. MediaPipe Hand Landmarker)
 //   · 손바닥을 편 채 옆으로 쓸기 → 판이 돌아감
 //   · (판 고르기 화면) 동전을 끌어 넣어야 판을 돌리고 카메라를 켤 수 있음. 동전 하나 = 판 하나
-//   · 엄지와 검지로 집기 → 맨 위 판 고르기 (동전을 씀)
+//   · OK 손(엄지·검지 붙이고 나머지 펴기)을 잠깐 유지 → 맨 위 판 고르기 (동전을 씀)
+//   · 주먹 → 멈추기 / 다시 재생
 //   · 엄지 척 (곡이 나오는 동안, 어느 화면에서나) → 그 곡을 넣은 친구에게 좋아요
 //  소리: 동전 · 판 넘김 · 판 고르기 · 좋아요 · 곡 실림 (CONFIG.SFX_VOLUME)
 //  마우스
@@ -31,9 +32,11 @@ const CONFIG = {
   HEARD_DAYS: 14, HEARD_PICK: 2,         //  + 최근 14일 동안 내가 들은 곡 중 2곡
 
   // 손 인식 (거리는 손바닥 크기 기준)
-  SWIPE_DIST: 1.1,                       // 0.35초 안에 편 손바닥이 옆으로 이만큼(손바닥 길이의 몇 배) 움직이면 쓸기
+  SWIPE_DIST: 1.5,                       // 0.35초 안에 편 손바닥이 옆으로 이만큼(손바닥 길이의 몇 배) 움직이면 쓸기
   SWIPE_MS: 350,
-  GRAB_HOLD: 350,                        // 주먹을 이만큼(ms) 쥐고 있어야 재생
+  SWIPE_BACK_MS: 1100,                   // 쓸고 나서 이 시간 안에 반대로 움직이는 건 '손 돌아오는 것'으로 보고 무시
+  PICK_HOLD: 350,                        // OK 손(엄지·검지 붙이고 나머지 펴기)을 이만큼(ms) 가만히 유지해야 집기
+  GRAB_HOLD: 500,                        // 주먹을 이만큼(ms) 쥐고 있어야 멈추기/다시 재생
   GRAB_FROM_OPEN: 1200,                  // 주먹 쥐기 직전 이 시간(ms) 안에 손을 펴고 있었어야 함
   THUMB_HOLD: 600,
   PAPER: 1,
@@ -212,7 +215,7 @@ const Store = {
 function colorsOf(key) { const i = Math.max(0, Store.keys().indexOf(key)); const p = PAIRS[(i * 3) % PAIRS.length]; return { base: p[0], second: p[1], vol: i + 1 }; }
 
 // ───────── 손 (MediaPipe Hand Landmarker) ─────────
-// 쓸기: 손바닥을 '편' 채로 옆으로 빠르게. 집기: 편 손 → 주먹을 잠깐 쥐고 있기.
+// 쓸기: 손바닥을 '편' 채로 옆으로 빠르게 (돌아오는 손은 무시). 집기: OK 손을 잠깐 가만히. 주먹: 멈추기/다시.
 // 손이 막 들어오거나 반쯤 오므린 상태에선 아무것도 하지 않음 (잘못 재생되는 것 방지)
 const Hand = {
   mp: null, model: null, video: null, hands: [], status: "", engine: "",
@@ -301,8 +304,14 @@ const Hand = {
     const pd = dist(kp[4].x, kp[4].y, kp[8].x, kp[8].y) / p.s;
     const mx = (kp[4].x + kp[8].x) / 2, my = (kp[4].y + kp[8].y) / 2;
     this.ptr = { x: map(mx / VW, 0.15, 0.85, 0, width, true), y: map(my / VH, 0.15, 0.85, 0, height, true), on: true };
-    if (!this.pinch && pd < 0.32 && settled) { this.pinch = true; this.emit("pinchStart"); }
-    else if (this.pinch && pd > 0.5) { this.pinch = false; this.emit("pinchEnd"); }
+    // 나머지 세 손가락(중지·약지·새끼) 중 둘 이상이 펴져 있어야 'OK 손' — 주먹은 엄지·검지가 붙어도 집기가 아님
+    const w0 = kp[0], restOpen = [[12, 10], [16, 14], [20, 18]].filter(([t, q]) => dist(w0.x, w0.y, kp[t].x, kp[t].y) > dist(w0.x, w0.y, kp[q].x, kp[q].y) * 1.12).length;
+    if (!this.pinch && pd < 0.3 && restOpen >= 2 && settled) { this.pinch = true; this.pinchAt = now; this.pinchP = { x: p.x, y: p.y }; this.picked = false; this.emit("pinchStart"); }
+    else if (this.pinch && (pd > 0.5 || restOpen < 1)) { this.pinch = false; this.emit("pinchEnd"); }
+    if (this.pinch && !this.picked && now - this.pinchAt > CONFIG.PICK_HOLD && now - this.lastSwipe > 900) {
+      const moved = Math.hypot(p.x - this.pinchP.x, p.y - this.pinchP.y) / p.s;
+      if (moved < 0.6) { this.picked = true; this.emit("pick"); } else { this.pinchAt = now; this.pinchP = { x: p.x, y: p.y }; } // 움직이는 중이면 다시 셈
+    }
     this.shape = open >= 4 ? "open" : this.thumbUp(kp, p.s) ? "thumb" : open === 0 ? "fist" : "half";
     // 엄지 척을 잠깐 유지하면 좋아요 (한 번 하면 손을 바꿔야 다시)
     if (this.shape === "thumb") {
@@ -317,9 +326,13 @@ const Hand = {
     // 쓸기: 0.25초 동안 계속 편 손바닥이 옆으로 크게
     // 빨리 움직이면 손가락이 흐려져 잠깐 '덜 편 손'으로 잡히므로, 70%만 편 손이어도 쓸기로 봄
     const openRatio = this.hist.filter((q) => q.open).length / Math.max(1, this.hist.length);
-    if (this.shape !== "fist" && !this.pinch && now - this.lastSwipe > 400 && now - this.lastGrab > 800 && this.hist.length > 3 && openRatio >= 0.7) {
-      const a = this.hist[0], dx = (p.x - a.x) / p.s, dy = (p.y - a.y) / p.s;
-      if (Math.abs(dx) > CONFIG.SWIPE_DIST && Math.abs(dx) > Math.abs(dy) * 1.5) { this.lastSwipe = now; this.hist = []; this.emit("swipe", dx > 0 ? 1 : -1); }
+    if (this.shape !== "fist" && !this.pinch && now - this.lastSwipe > 650 && now - this.lastGrab > 800 && this.hist.length > 3 && openRatio >= 0.75) {
+      const a = this.hist[0], dx = (p.x - a.x) / p.s, dy = (p.y - a.y) / p.s, dir = dx > 0 ? 1 : -1;
+      const goingBack = dir === -this.lastDir && now - this.lastSwipe < CONFIG.SWIPE_BACK_MS; // 쓸고 나서 손이 제자리로 돌아오는 움직임
+      if (Math.abs(dx) > CONFIG.SWIPE_DIST && Math.abs(dx) > Math.abs(dy) * 2) {
+        this.hist = [];
+        if (!goingBack) { this.lastSwipe = now; this.lastDir = dir; this.emit("swipe", dir); }
+      }
     }
     // 집기: 펴져 있던 손이 주먹이 되고, 그대로 잠깐 유지
     if (this.shape === "fist") {
@@ -746,7 +759,8 @@ function setup() {
 
   // 손은 판 고르는 화면에서만
   Hand.on("swipe", (dir) => { if (canPick()) App.turn(-dir); }); // 손을 오른쪽으로 쓸면 판도 오른쪽으로
-  Hand.on("pinchStart", () => { if (canPick() && App.zoom > 0.9) playFront(); }); // 엄지·검지로 집기 = 맨 위 판 고르기
+  Hand.on("pick", () => { if (canPick() && App.zoom > 0.9) playFront(); }); // OK 손을 잠깐 유지 = 맨 위 판 고르기
+  Hand.on("grab", () => { if ((App.page === "pick" || App.page === "home") && App.playing) { App.togglePause(); toast(App.paused ? "멈췄어요 · 다시 주먹 쥐면 재생" : "다시 재생"); } }); // 주먹 = 멈추기/다시
   Hand.on("like", () => { if (App.page === "home" || App.page === "pick") App.like(); });
   window.addEventListener("wheel", (e) => {
     if (App.page === "receipt") { App.rcScroll = Math.max(0, (App.rcScroll || 0) + e.deltaY * 0.6); return; }
@@ -1162,7 +1176,18 @@ function drawPickOverlay(live) {
     txt(fk === nightKeyOf() ? "오늘 밤 판" : `${keyLabel(fk)}의 판`, P, P + lhL * 2, { size: T.L });
     txt(`${Store.people(fk).join(", ")}  ·  ${Store.tracks(fk).length}곡`, P, P + lhL * 3, { size: T.L, color: soft });
   }
-  // 왼쪽 아래: 안내 두 줄 / '카메라 · 끄기' 라벨 줄 / 카메라 칸
+  // 왼쪽: 지금 나오는 곡 + 일시정지 · 다음 곡 (한 번 틀면 멈출 수 없던 문제)
+  const nt = App.playing && Store.tracks(App.playing.key)[App.playing.idx];
+  if (nt) {
+    let ny = P + lhL * 5;
+    lab("지금 나오는 곡", P, ny, soft); ny += LABH;
+    txt(fitText(`${nt.by}  ${nt.title}`, Math.min(360, width * 0.24), T.L), P, ny, { size: T.L }); ny += lhL + T.L * 0.5;
+    const bs = Math.round(T.L * 0.85);
+    let bx = P;
+    bx += btn(App.sounding() ? "일시정지" : "재생", bx, ny, { size: bs, fill: INK, color: PAPER, hover: YELLOW, fn: live ? () => App.togglePause() : null }) + T.L * 0.4;
+    btn("다음 곡", bx, ny, { size: bs, line: INK, color: INK, hover: PAPER, fn: live ? () => App.nextTrack() : null });
+  }
+  // 왼쪽 아래: 안내 / '카메라 · 끄기' 라벨 줄 / 카메라 칸
   const cw = Math.min(220, width * 0.17), ch = cw * 0.75, cx = P, cy = height - P - ch, ly = cy - 12 * 1.75;
   const paid = (App.credit || 0) > 0, camOk = paid || Hand.camOn;
   lab("카메라", cx, ly, INK);
@@ -1178,8 +1203,9 @@ function drawPickOverlay(live) {
   }
   const F2 = Hand.flash, hot = (t) => F2.type === t && millis() - F2.at < 700, sl = T.S * 1.6, hc = paid && Hand.camOn ? INK : soft;
   // 손동작 두 가지 (카메라 칸 너비 안에서)
-  txt("펴서 쓸기 — 판 돌리기", cx, ly - sl * 2 - 4, { size: T.S, color: hot("swipe") ? TANG : hc });
-  txt("집기 — 맨 위 판 듣기", cx, ly - sl - 4, { size: T.S, color: hc });
+  txt("손바닥 펴서 쓸기 — 판 돌리기", cx, ly - sl * 3 - 4, { size: T.S, color: hot("swipe") ? TANG : hc });
+  txt("OK 손 잠깐 — 맨 위 판 듣기", cx, ly - sl * 2 - 4, { size: T.S, color: hot("pick") ? TANG : hc });
+  txt("주먹 — 멈추기 · 다시 듣기", cx, ly - sl - 4, { size: T.S, color: hot("grab") ? TANG : hc });
   // 오른쪽: 동전 넣는 곳 (넣으면 구멍에 불이 들어오고 남은 동전 수가 보임)
   const sp = coinSpot();
   if (sp) {
@@ -1396,7 +1422,7 @@ function drawCamera(x, y, w, h) {
     for (const chn of [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [0, 17, 18, 19, 20], [5, 9, 13, 17]]) for (let i = 1; i < chn.length; i++) line(x + kp[chn[i - 1]].x * sx, y + kp[chn[i - 1]].y * sy, x + kp[chn[i]].x * sx, y + kp[chn[i]].y * sy);
     noStroke(); fill(255);
     for (const k of kp) circle(x + k.x * sx, y + k.y * sy, 4);
-    // 손바닥 가운데 + 주먹을 쥐는 동안 차오르는 고리
+    // 손바닥 가운데 + 주먹(멈추기)을 쥐는 동안 차오르는 고리
     const p = Hand.palmOf(kp), px = x + p.x * sx, py = y + p.y * sy, g = Hand.grabProgress();
     fill(Hand.shape === "open" ? MINT : Hand.shape === "fist" ? TANG : Hand.shape === "thumb" ? LEMON : GREY); circle(px, py, 10);
     const th = Hand.thumbProgress();
@@ -1930,10 +1956,12 @@ const Cloud = {
   },
   phoneOn() { return !!(this.phone && Date.now() - (this.phone.at || 0) < 25e3); },
   clean(t) { const o = JSON.parse(JSON.stringify(t)); delete o._k; if (Array.isArray(o.likes)) o.likes = Object.fromEntries(o.likes.map((n) => [n, true])); return o; },
-  addTrack(k, t) { if (!this.on) return; const r = this.db.ref(`crate/nights/${k}/tracks`).push(); t._k = r.key; r.set(this.clean(t)); },
-  patchTrack(k, t, obj) { if (this.on && t && t._k) this.db.ref(`crate/nights/${k}/tracks/${t._k}`).update(obj); },
-  like(k, t, name) { if (this.on && t && t._k) this.db.ref(`crate/nights/${k}/tracks/${t._k}/likes/${name}`).set(true); },
-  setStatus(k, name, e) { if (this.on && e) this.db.ref(`crate/nights/${k}/status/${name}`).set(JSON.parse(JSON.stringify(e))); },
+  // 저장이 거절되면(대개 데이터베이스 규칙 문제) 화면에 알려 줌
+  fail(e) { const m = "저장이 거절됐어요 · Firebase 규칙을 확인해 주세요"; toast(m); App.err = `${m} (${e && e.code ? e.code : e})`; },
+  addTrack(k, t) { if (!this.on) return; const r = this.db.ref(`crate/nights/${k}/tracks`).push(); t._k = r.key; r.set(this.clean(t)).catch((e) => this.fail(e)); },
+  patchTrack(k, t, obj) { if (this.on && t && t._k) this.db.ref(`crate/nights/${k}/tracks/${t._k}`).update(obj).catch((e) => this.fail(e)); },
+  like(k, t, name) { if (this.on && t && t._k) this.db.ref(`crate/nights/${k}/tracks/${t._k}/likes/${name}`).set(true).catch((e) => this.fail(e)); },
+  setStatus(k, name, e) { if (this.on && e) this.db.ref(`crate/nights/${k}/status/${name}`).set(JSON.parse(JSON.stringify(e))).catch((er) => this.fail(er)); },
   // 처음 쓰는 빈 데이터베이스에 보여 주기용 지난 밤들을 한 번 올림
   uploadDemo() {
     const keep = Store.data, tmp = { nights: {}, heard: [] };
@@ -1982,7 +2010,7 @@ function roomCode() {
   return r;
 }
 // v: 리모컨 화면을 고칠 때마다 올림 → QR 주소가 바뀌어서 폰이 예전 파일(캐시)을 쓰지 않음
-const REMOTE_VERSION = 38;
+const REMOTE_VERSION = 39;
 function remoteURL() { return `${new URL("remote.html", location.href).href.split("?")[0]}?room=${Cloud.room}&v=${REMOTE_VERSION}`; }
 
 // 폰에서 온 명령을 컴퓨터에서 실행
