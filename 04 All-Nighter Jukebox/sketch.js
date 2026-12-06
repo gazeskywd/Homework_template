@@ -1959,7 +1959,9 @@ function roomCode() {
   if (!r) { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; r = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join(""); try { localStorage.setItem("yajak-room", r); } catch (e) {} }
   return r;
 }
-function remoteURL() { return `${new URL("remote.html", location.href).href.split("?")[0]}?room=${Cloud.room}`; }
+// v: 리모컨 화면을 고칠 때마다 올림 → QR 주소가 바뀌어서 폰이 예전 파일(캐시)을 쓰지 않음
+const REMOTE_VERSION = 36;
+function remoteURL() { return `${new URL("remote.html", location.href).href.split("?")[0]}?room=${Cloud.room}&v=${REMOTE_VERSION}`; }
 
 // 폰에서 온 명령을 컴퓨터에서 실행
 const Remote = {
