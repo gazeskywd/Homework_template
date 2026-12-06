@@ -949,16 +949,17 @@ function lab(s, x, y, color) {
 // 알약 버튼: 마우스를 올리면 색이 차오름. 반환값은 너비
 //  o.fill(바탕) · o.color(글자) · o.line(테두리만) · o.hover(올렸을 때 바탕) · o.size
 function btn(s, x, y, o = {}) {
-  const size = o.size || 15, padX = size * 1.0, h = Math.round(size * 2.2), w = tw(s, size, false, false, 0, 500) + padX * 2;
+  const size = o.size || 15, padX = size * 1.0, h = Math.round(size * 2.2), dotW = o.dot ? size * 0.95 : 0, w = tw(s, size, false, false, 0, 500) + padX * 2 + dotW;
   const r = { x: o.right ? x - w : x, y, w, h }, ov = !!o.fn && inR(r, mouseX, mouseY);
   const k = `${s}@${Math.round(r.x)},${Math.round(y)}`; App.hov = App.hov || {};
   const a = (App.hov[k] = ease(App.hov[k] || 0, ov ? 1 : 0, 0.25));
   const base = o.fill || (o.line ? null : INK), hov = o.hover || LEMON;
   if (base) rblock(r.x, y, w, h, base);
-  if (o.line) rline(r.x, y, w, h, o.line, 2);
+  if (o.line) rline(r.x, y, w, h, o.line, 1.2);
   if (a > 0.01) { const c = drawingContext; c.save(); c.globalAlpha *= a; rblock(r.x, y, w, h, hov); c.restore(); }
   const fg = a > 0.5 ? (o.hoverText || (isDark(hov) ? PAPER : INK)) : o.color || (base && isDark(base) ? PAPER : INK);
-  txt(s, r.x + padX, y + h / 2 + 1, { size, w: 500, ls: 0, valign: CENTER, color: fg });
+  if (o.dot) { push(); noStroke(); fill(o.dot); circle(r.x + padX + size * 0.3, y + h / 2, size * 0.45); pop(); }
+  txt(s, r.x + padX + dotW, y + h / 2 + 1, { size, w: 500, ls: 0, valign: CENTER, color: fg });
   if (o.fn) addHit(r, o.fn);
   return w;
 }
@@ -1086,7 +1087,7 @@ function drawPanels(live) {
     btn("판 고르기 →", B.x + P, B.y + P * 0.8, { size: bs, fn: () => App.go("pick") });
     let rx2 = B.x + B.w - P;
     rx2 -= btn("기록", rx2, B.y + P * 0.8, { size: bs, right: true, line: INK, color: INK, hover: VIOLET, hoverText: PAPER, fn: () => App.go("archive") }) + T.L * 0.4;
-    rx2 -= btn(Cloud.phoneOn() ? "● 폰" : "폰 리모컨", rx2, B.y + P * 0.8, { size: bs, right: true, line: INK, color: INK, hover: INK, hoverText: PAPER, fn: () => App.go("phone") }) + T.L * 0.4;
+    rx2 -= btn(Cloud.phoneOn() ? "폰 연결됨" : "폰 리모컨", rx2, B.y + P * 0.8, { size: bs, right: true, line: INK, color: INK, dot: Cloud.phoneOn() ? GREEN : null, hover: INK, hoverText: PAPER, fn: () => App.go("phone") }) + T.L * 0.4;
     if (receiptKey()) btn("영수증", rx2, B.y + P * 0.8, { size: bs, right: true, line: INK, color: INK, hover: VIOLET, hoverText: PAPER, fn: () => App.go("receipt") });
   }
 }
@@ -1992,38 +1993,55 @@ const Remote = {
 function drawPhone(live) {
   const T = type(), P = T.P, W = width, H = height, P2 = Math.round(P * 1.4), soft = "#A8A39A";
   block(0, 0, W, H, INK);
-  btn("← 주크박스", P2, P2 * 0.8, { size: 14, line: PAPER, color: PAPER, hover: YELLOW, fn: live ? () => App.go("home") : null });
-  const colW = W * 0.5;
-  let y = H * 0.18;
-  txt("폰으로 조종하기", P2, y, { size: Math.min(T.XXL * 0.8, colW / 7.5), w: 600, color: PAPER, lh: 1.15 });
-  y += Math.min(T.XXL * 0.8, colW / 7.5) * 1.6;
+  btn("← 주크박스", P2, P2 * 0.8, { size: 14, line: "rgba(245,242,234,0.5)", color: PAPER, hover: PAPER, hoverText: INK, fn: live ? () => App.go("home") : null });
+  const k = easeOutT(millis() - (App.pageAt || 0) - 150, 700);
   if (!Cloud.on) {
-    const lines = ["지금은 이 브라우저에만 저장되는 상태라 폰을 연결할 수 없어요.", "firebase-config.js에 Firebase 설정을 붙여 넣으면 켜져요."];
-    lines.forEach((l, i) => txt(l, P2, y + i * T.L * 1.55, { size: T.L, color: soft }));
+    txt("폰 리모컨", W / 2, H * 0.42, { size: T.XL, w: 600, align: CENTER, color: PAPER, alpha: k });
+    txt("firebase-config.js에 설정을 넣으면 켜져요", W / 2, H * 0.42 + T.XL * 1.4, { size: T.L, align: CENTER, color: soft, alpha: k });
     return;
   }
-  lab("방 번호", P2, y, soft); y += LABH;
-  const cs = Math.min(T.XXL * 1.3, H * 0.16);
-  txt(Cloud.room, P2 - cs * 0.04, y, { size: cs, w: 500, ls: 0.08, color: YELLOW, lh: 1 });
-  y += cs * 1.25;
-  const steps = ["폰 카메라로 오른쪽 QR을 찍거나", "remote.html을 열고 방 번호를 넣어요", "폰에서 이름을 고르면 연결돼요"];
-  steps.forEach((l, i) => { txt(`${i + 1}`, P2, y, { size: T.L, color: soft }); txt(l, P2 + T.L * 1.4, y, { size: T.L, color: PAPER }); y += T.L * 1.6; });
-  y += T.L;
-  const ph = Cloud.phone, on = Cloud.phoneOn();
-  push(); noStroke(); fill(on ? GREEN : "#444"); circle(P2 + 6, y + T.L * 0.6, 10); pop();
-  txt(on ? `${ph.name || ""}의 폰이 연결됐어요` : "아직 연결된 폰이 없어요", P2 + 20, y, { size: T.L, color: on ? PAPER : soft });
-  // 오른쪽: QR (종이색 바탕 위 검정 칸)
-  const url = remoteURL(), qs = Math.min(W * 0.32, H * 0.56), qx = W - P2 - qs, qy = (H - qs) / 2 - T.L;
-  rblock(qx - 18, qy - 18, qs + 36, qs + 36, PAPER, 14);
+  // 카드: 화면 가운데, 비율 16:9 가까이
+  const cw = Math.min(W - P2 * 4, 980, (H - P2 * 4) * 1.75), ch = Math.min(H - P2 * 4, cw / 1.75), cx = (W - cw) / 2, cy = (H - ch) / 2 + (1 - k) * 24;
+  const c = drawingContext; c.save(); c.globalAlpha *= k;
+  rblock(cx, cy, cw, ch, PAPER, 22);
+  const pad = Math.round(ch * 0.09), half = cw * 0.52;
+  // 왼쪽: 라벨 → 방 번호 → 순서 → 연결 상태
+  let y = cy + pad;
+  lab("폰 리모컨 · 방 번호", cx + pad, y); y += LABH + 4;
+  const cs = Math.min(ch * 0.24, (half - pad * 2) / 3.2);
+  txt(Cloud.room, cx + pad - cs * 0.03, y, { size: cs, w: 500, ls: 0.06, color: INK, lh: 1 });
+  y += cs * 1.3;
+  const steps = [["폰 카메라로 QR 찍기", ""], ["폰에서 내 이름 고르기", ""], ["또는 remote.html에서", "방 번호 직접 넣기"]];
+  const sz = Math.round(Math.min(T.L, ch * 0.042)), rowH = sz * 2.3;
+  steps.forEach(([a1, a2], i) => {
+    block(cx + pad, y, half - pad * 1.5, 1, LINE);
+    txt(String(i + 1), cx + pad, y + rowH / 2, { size: sz, color: MUTE, valign: CENTER });
+    txt(a2 ? `${a1} ${a2}` : a1, cx + pad + sz * 1.6, y + rowH / 2, { size: sz, color: i === 2 ? MUTE : INK, valign: CENTER });
+    y += rowH;
+  });
+  block(cx + pad, y, half - pad * 1.5, 1, LINE);
+  // 아래: 연결 상태
+  const on = Cloud.phoneOn(), ph = Cloud.phone, sy = cy + ch - pad - sz;
+  push(); noStroke(); fill(on ? GREEN : GREY); circle(cx + pad + 5, sy + sz * 0.55, 10); pop();
+  txt(on ? `${ph.name}의 폰과 연결됐어요` : "폰을 기다리는 중", cx + pad + 18, sy, { size: sz, color: on ? INK : MUTE });
+  // 오른쪽: QR (카드 안 오른쪽 칸 가운데). 연결되면 옅어짐
+  const qs = Math.min(ch - pad * 2 - 30, cw - half - pad * 1.5), qx = cx + half + (cw - half - pad - qs) / 2 + pad * 0.25, qy = cy + (ch - qs) / 2 - 12;
+  const url = remoteURL();
   if (window.qrcode) {
     if (App.qrFor !== url) { const q = qrcode(0, "M"); q.addData(url); q.make(); App.qr = q; App.qrFor = url; }
     const n = App.qr.getModuleCount(), m = qs / n;
+    c.save(); if (on) c.globalAlpha *= 0.25;
     push(); noStroke(); fill(INK);
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (App.qr.isDark(r, c)) rect(qx + c * m, qy + r * m, m + 0.4, m + 0.4);
-    pop();
-  } else txt("QR을 불러오지 못했어요", qx + qs / 2, qy + qs / 2, { size: T.L, align: CENTER, valign: CENTER, color: INK });
-  txt(fitText(url, qs + 36, 12), qx + qs / 2, qy + qs + 36, { size: 12, align: CENTER, color: soft });
-  if (/^(127\.|localhost)/.test(location.hostname)) txt("지금 주소는 이 컴퓨터 안에서만 열려요. 폰은 배포한 주소(GitHub Pages)로 열어야 해요.", qx + qs / 2, qy + qs + 36 + 22, { size: 12, align: CENTER, color: YELLOW });
+    for (let r = 0; r < n; r++) for (let cc = 0; cc < n; cc++) if (App.qr.isDark(r, cc)) rect(qx + cc * m, qy + r * m, m + 0.35, m + 0.35);
+    pop(); c.restore();
+    if (on) { rblock(qx + qs / 2 - 80, qy + qs / 2 - 22, 160, 44, INK); txt("연결됨", qx + qs / 2, qy + qs / 2 + 1, { size: 16, align: CENTER, valign: CENTER, color: PAPER }); }
+  } else txt("QR을 불러오지 못했어요", qx + qs / 2, qy + qs / 2, { size: sz, align: CENTER, valign: CENTER, color: MUTE });
+  // QR 아래: 짧은 주소
+  let short = url.replace(/^https?:\/\//, "").replace(/\?.*$/, "");
+  const parts = short.split("/"); if (parts.length > 3) short = `${parts[0]}/…/${parts[parts.length - 1]}`;
+  txt(decodeURIComponent(short), qx + qs / 2, qy + qs + 14, { size: 12, align: CENTER, color: MUTE });
+  if (/^(127\.|localhost)/.test(location.hostname)) txt("이 주소는 이 컴퓨터에서만 열려요 · GitHub Pages 주소로 열어 주세요", cx + cw / 2, cy + ch + 18, { size: 12, align: CENTER, color: YELLOW });
+  c.restore();
 }
 
 // ───────── 마우스 ─────────
