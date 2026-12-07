@@ -186,7 +186,7 @@
             <div class="line"><input class="field" id="link" inputmode="url" autocomplete="off" placeholder="유튜브 링크" enterkeyhint="send" /><button class="go" id="sendLink">넣기</button></div>
           </div>
 
-          <div class="foot"><button id="change">다른 방 · 다른 이름으로</button><p class="ver">리모컨 v38</p></div>
+          <div class="foot"><button id="change">다른 방 · 다른 이름으로</button><p class="ver">리모컨 v46</p></div>
         </div>
       </div>
     </main>
@@ -294,7 +294,7 @@
         else { img.hidden = true; $("artEmpty").hidden = false; }
         $("art").classList.toggle("paused", !state.sounding);
         $("title").textContent = has ? state.title : "아직 조용해요";
-        $("sub").textContent = has ? `${state.by}  ·  ${state.idx + 1}/${state.total}` : on ? "재생을 누르면 맨 위 판부터 나와요" : " ";
+        $("sub").textContent = has && state.ad ? "광고 중 · 컴퓨터 화면에서 건너뛰기를 눌러 주세요" : has ? `${state.by}  ·  ${state.idx + 1}/${state.total}` : on ? "재생을 누르면 맨 위 판부터 나와요" : " ";
         const liked = (state.liked || []).includes(me);
         $("bLike").classList.toggle("on", liked);
         $("bLike").style.visibility = has && state.by !== me ? "visible" : "hidden";

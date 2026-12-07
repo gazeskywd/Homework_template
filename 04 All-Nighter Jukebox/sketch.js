@@ -374,7 +374,19 @@ const Player = {
       },
     });
   },
-  load(id) { if (!this.ready) { this.pending = id; return; } this.yt.loadVideoById(id); },
+  load(id) { this.loadAt = millis(); this.lastT = -1; this.movedAt = millis(); this.adSince = 0; if (!this.ready) { this.pending = id; return; } this.yt.loadVideoById(id); },
+  // 광고 감지(추정): 재생 중인데 곡 시간이 3초 넘게 안 움직이면 광고로 봄.
+  // 유튜브는 광고를 코드로 넘길 수 없게 막아 두어서, 대신 영상을 크게 띄워 직접 '건너뛰기'를 누르게 함
+  loadAt: 0, lastT: -1, movedAt: 0, adSince: 0,
+  watchAd() {
+    if (!this.ready || !App.playing || App.paused || App.blocked) { this.movedAt = millis(); this.adSince = 0; return false; }
+    let t = 0; try { t = this.yt.getCurrentTime() || 0; } catch (e) {}
+    if (Math.abs(t - this.lastT) > 0.05) { this.lastT = t; this.movedAt = millis(); }
+    const st = this.stateOf(), stuck = millis() - this.movedAt > 3000 && st !== 2 && st !== 0;
+    if (stuck && !this.adSince) this.adSince = millis();
+    if (!stuck) this.adSince = 0;
+    return stuck;
+  },
   pause() { if (this.ready) this.yt.pauseVideo(); },
   resume() { if (this.ready) this.yt.playVideo(); },
   stopIt() { if (this.ready) this.yt.stopVideo(); },
@@ -468,7 +480,7 @@ const App = {
   me: CONFIG.ME, keys: [], L: {}, J: {}, view: { s: 1, cx: 0, cy: 0, tx: 0, ty: 0 },
   coin: { x: null, y: null, held: null, ins: null }, page: "who", zoom: 0, whoT: 1, chkT: 0, rcpT: 0, brkT: 0, slpT: 0, phnT: 0, breakMin: 10, wantCam: false,
   rot: 0, target: 0,                        // 판 돌리기: rot(지금) → target(멈출 자리)
-  pendingPlay: null, playing: null, paused: false, volume: 80, discAngle: 0, armT: 0,
+  pendingPlay: null, playing: null, paused: false, adOn: false, volume: 80, discAngle: 0, armT: 0,
   recPos: [], trackPos: [], toastMsg: "", toastAt: -1e9, err: "", drag: null,
 
   refresh() { this.keys = Store.keys(); },
@@ -1252,11 +1264,17 @@ function drawPickOverlay(live) {
   if (nt) {
     let ny = P + lhL * 5;
     lab("지금 나오는 곡", P, ny, soft); ny += LABH;
-    txt(fitText(`${nt.by}  ${nt.title}`, Math.min(360, width * 0.24), T.L), P, ny, { size: T.L }); ny += lhL + T.L * 0.5;
-    const d = Math.round(T.L * 2.1), cyI = ny + d / 2;
-    icon("prev", P + d * 0.4, cyI, d * 0.8, { color: INK, fn: live ? () => App.prevTrack() : null });
-    icon(App.sounding() ? "pause" : "play", P + d * 0.8 + d * 0.55, cyI, d * 1.1, { fill: INK, color: PAPER, fn: live ? () => App.togglePause() : null });
-    icon("next", P + d * 0.8 + d * 1.1 + d * 0.4, cyI, d * 0.8, { color: INK, fn: live ? () => App.nextTrack() : null });
+    // 제목은 두 줄까지 감싸고, 누가 넣었는지는 아래 작은 줄로 분리
+    const V = App.view, J = App.J, boxL = J && V ? V.tx + (J.x - V.cx) * V.s : width * 0.2;
+    const tw0 = Math.max(140, Math.min(320, boxL - P - T.L * 1.5));
+    ny += para(nt.title, P, ny, tw0, T.L, { color: INK, maxLines: 2, lh: 1.35, w: 600 });
+    txt(`${nt.by}  ·  ${App.playing.idx + 1}/${Store.tracks(App.playing.key).length}`, P, ny + 2, { size: T.L * 0.82, color: soft });
+    ny += T.L * 0.82 * 1.5 + T.L * 1.1;
+    // 재생 버튼: 왼쪽 끝을 글자 줄에 맞추고, 셋을 같은 간격으로
+    const d = Math.round(T.L * 2.6), gap = Math.round(T.L * 0.9), cyI = ny + d / 2, sm = d * 0.62;
+    icon("prev", P + sm / 2, cyI, sm, { color: INK, fn: live ? () => App.prevTrack() : null });
+    icon(App.sounding() ? "pause" : "play", P + sm + gap + d / 2, cyI, d, { fill: INK, color: PAPER, fn: live ? () => App.togglePause() : null });
+    icon("next", P + sm + gap * 2 + d + sm / 2, cyI, sm, { color: INK, fn: live ? () => App.nextTrack() : null });
   }
   // 왼쪽 아래: 안내 / '카메라 · 끄기' 라벨 줄 / 카메라 칸
   const cw = Math.min(220, width * 0.17), ch = cw * 0.75, cx = P, cy = height - P - ch, ly = cy - 12 * 1.75;
@@ -2055,7 +2073,7 @@ const Cloud = {
     const queue = p ? all.slice(p.idx + 1, p.idx + 6).map((q) => ({ by: q.by, title: heard.has(q.id) ? q.title : null })) : [];
     const st = { me: App.page === "who" ? null : App.me, page: App.page, id: t ? t.id : null, title: t ? (t.pending ? "제목 불러오는 중" : t.title) : null, by: t ? t.by : null, key: p ? p.key : null, idx: p ? p.idx : null, total: all.length,
       record: p ? (p.key === today ? "오늘 밤 판" : `${keyLabel(p.key)}의 판`) : null, pos: tm.pos, dur: tm.dur, queue,
-      sounding: App.sounding(), blocked: !!App.blocked, liked: t ? t.likes || [] : [], vol: App.volume, status: mine ? mine.s : null, memo: mine ? mine.memo || "" : "", breakEnd: App.breakEnd || null, note: App.note || null };
+      sounding: App.sounding(), blocked: !!App.blocked, liked: t ? t.likes || [] : [], vol: App.volume, status: mine ? mine.s : null, memo: mine ? mine.memo || "" : "", breakEnd: App.breakEnd || null, note: App.note || null, ad: !!App.adOn };
     const sig = JSON.stringify(st);
     if (sig === this.lastState) return;
     this.lastState = sig; this.lastPush = millis();
@@ -2087,7 +2105,7 @@ function roomCode() {
   return r;
 }
 // v: 리모컨 화면을 고칠 때마다 올림 → QR 주소가 바뀌어서 폰이 예전 파일(캐시)을 쓰지 않음
-const REMOTE_VERSION = 42;
+const REMOTE_VERSION = 46;
 function remoteURL() { return `${new URL("remote.html", location.href).href.split("?")[0]}?room=${Cloud.room}&v=${REMOTE_VERSION}`; }
 
 // 폰에서 온 명령을 컴퓨터에서 실행
@@ -2193,8 +2211,20 @@ function mouseReleased() {
 function placePlayer() {
   const w = Player.wrap, p = App.L.yt;
   if (!w || !p) return;
-  const st = Player.stateOf(), on = !!App.playing && (st === 1 || st === 2 || st === 3) && App.page === "home" && App.zoom < 0.3 && App.whoT < 0.3 && App.archT < 0.3 && App.linerT < 0.3 && App.brkT < 0.3 && App.slpT < 0.3 && App.phnT < 0.3 && App.chkT < 0.3 && App.rcpT < 0.3;
+  const ad = Player.watchAd() && App.page !== "who" && App.slpT < 0.3;
+  App.adOn = ad;
+  const st = Player.stateOf(), on = ad || (!!App.playing && (st === 1 || st === 2 || st === 3) && App.page === "home" && App.zoom < 0.3 && App.whoT < 0.3 && App.archT < 0.3 && App.linerT < 0.3 && App.brkT < 0.3 && App.slpT < 0.3 && App.phnT < 0.3 && App.chkT < 0.3 && App.rcpT < 0.3);
   if (on !== Player.shown) { w.classList.toggle("on", on); Player.shown = on; }
+  if (ad !== Player.adShown) { w.classList.toggle("ad", ad); document.getElementById("ad-bar").classList.toggle("on", ad); Player.adShown = ad; }
+  if (ad) {
+    // 화면 가운데에 크게: 유튜브의 '건너뛰기' 버튼을 직접 누를 수 있게
+    const aw = Math.round(Math.min(width * 0.62, 760)), ah = Math.round(aw * 9 / 16);
+    const ax = Math.round((width - aw) / 2), ay = Math.round((height - ah) / 2 - 18);
+    w.style.left = `${ax}px`; w.style.top = `${ay}px`; w.style.width = `${aw}px`; w.style.height = `${ah}px`;
+    const b = document.getElementById("ad-bar");
+    b.style.left = `${ax}px`; b.style.top = `${ay + ah + 14}px`; b.style.width = `${aw}px`;
+    return;
+  }
   w.style.left = `${Math.round(p.x)}px`; w.style.top = `${Math.round(p.y)}px`;
   w.style.width = `${Math.round(p.w)}px`; w.style.height = `${Math.round(p.h)}px`;
 }
