@@ -4,11 +4,20 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>All-Nighter Jukebox</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"
+    />
     <!-- 글꼴: 긱산스가 설치돼 있으면 그걸, 없으면 무료 글꼴 Wanted Sans (OFL) -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+    />
     <style>
       body {
         padding: 0;
@@ -20,14 +29,54 @@
         -webkit-user-select: none;
         -webkit-touch-callout: none;
       }
-      canvas { display: block; }
+      canvas {
+        display: block;
+      }
       /* 체크인 화면의 '지금 하는 작업 한 줄' 입력칸 */
-      #memo { position: fixed; z-index: 6; display: none; box-sizing: border-box; background: transparent; border: 0; border-bottom: 2px solid #f5f2ea; border-radius: 0; outline: none; color: #f5f2ea; font-family: "Kigsans", "Wanted Sans Variable", Pretendard, sans-serif; font-weight: 500; letter-spacing: -0.01em; padding: 0 0 4px; user-select: text; -webkit-user-select: text; caret-color: #f5c84c; }
-      #memo::placeholder { color: rgba(245, 242, 234, 0.4); }
+      #memo {
+        position: fixed;
+        z-index: 6;
+        display: none;
+        box-sizing: border-box;
+        background: transparent;
+        border: 0;
+        border-bottom: 2px solid #f5f2ea;
+        border-radius: 0;
+        outline: none;
+        color: #f5f2ea;
+        font-family: "Kigsans", "Wanted Sans Variable", Pretendard, sans-serif;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        padding: 0 0 4px;
+        user-select: text;
+        -webkit-user-select: text;
+        caret-color: #f5c84c;
+      }
+      #memo::placeholder {
+        color: rgba(245, 242, 234, 0.4);
+      }
       /* 유튜브 플레이어: 곡이 나올 때만 작은 영상으로 보여요 */
-      #yt-wrap { position: fixed; border-radius: 14px; width: 160px; height: 90px; z-index: 5; overflow: hidden; visibility: hidden; opacity: 0; transition: opacity 0.4s; }
-      #yt-wrap.on { visibility: visible; opacity: 1; }
-      #yt-wrap iframe { width: 100%; height: 100%; display: block; border: 0; }
+      #yt-wrap {
+        position: fixed;
+        border-radius: 14px;
+        width: 160px;
+        height: 90px;
+        z-index: 5;
+        overflow: hidden;
+        visibility: hidden;
+        opacity: 0;
+        transition: opacity 0.4s;
+      }
+      #yt-wrap.on {
+        visibility: visible;
+        opacity: 1;
+      }
+      #yt-wrap iframe {
+        width: 100%;
+        height: 100%;
+        display: block;
+        border: 0;
+      }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/p5@2.3.1/lib/p5.min.js"></script>
     <!-- ml5 handPose (안에서 MediaPipe Hands를 씀) -->
@@ -37,7 +86,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
     <script src="firebase-config.js"></script>
-    <script src="sketch.js?v=44"></script>
+    <script src="sketch.js?v=45"></script>
     <script src="https://www.youtube.com/iframe_api"></script>
   </head>
   <body>

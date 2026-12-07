@@ -1037,24 +1037,32 @@ function drawPanels(live) {
   const A = L.A, st = Store.status(today), mine = st[App.me];
   const awake = Store.awake(today);
   const left = App.breakEnd && mine && mine.s === "break" ? Math.max(0, Math.ceil((App.breakEnd - Date.now()) / 60e3)) : null;
-  const meVal = `${App.me}  ${mine ? STATUS[mine.s] : "체크인 전"}${left !== null ? ` · ${left}분 남음` : ""}`;
-  const rowsA = [["오늘 밤", `${keyLabel(today).replace(" 밤", "")}, 새벽 5시까지 ${closesIn()}`, INK], ["깨어 있는 사람", awake.length ? awake.join(", ") : "아직 없어요", awake.length ? INK : MUTE], ["나", meVal, INK]];
-  const grp = LABH + lhL, gap = T.L * 0.55, stackH = grp * 3 + gap * 2;
-  // 세로 자리가 넉넉하면 '라벨 위, 내용 아래'로 쌓고, 좁으면 '라벨 옆에 내용'으로 한 줄씩
   const tS = Math.min(T.XL, (A.w - P * 2) / (tw("All-Nighter", 100, false, false, -0.03, 700) / 100));
-  const compact = A.h - P * 2 - tS * 1.04 * 2 - T.L * 0.6 < stackH;
   txt("All-Nighter\nJukebox", A.x + P, A.y + P * 0.9, { size: tS, lh: 1.12, w: 600 });
+  // 시간: 제목 바로 아래 한 줄 (사람들과 다른 위계)
+  const titleB = A.y + P * 0.9 + tS * 1.12 * 2;
+  txt(`${keyLabel(today)}  ·  5시까지 ${closesIn()}`, A.x + P, titleB + T.L * 0.15, { size: T.S + 1, color: MUTE });
+  // 사람: 아래에 한 묶음. 깨어 있는 사람은 이니셜 동그라미, 나는 상태 한 줄
+  const chipD = Math.round(T.L * 1.6), meVal = `${App.me}  ·  ${mine ? STATUS[mine.s] : "체크인 전"}${left !== null ? `  ·  ${left}분 남음` : ""}`;
+  const chips = (x, cy) => {
+    if (!awake.length) { txt("아직 없어요", x, cy, { size: T.L, valign: CENTER, color: MUTE }); return; }
+    awake.forEach((f, i) => { const cx = x + chipD / 2 + i * (chipD + 6); push(); noStroke(); fill(FRIEND_COL[f]); circle(cx, cy, chipD); pop(); if (f === App.me) { push(); noFill(); stroke(INK); strokeWeight(1.2); circle(cx, cy, chipD + 5); pop(); } txt(f, cx, cy + 1, { size: Math.round(chipD * 0.38), w: 600, align: CENTER, valign: CENTER }); });
+  };
+  const groupH = LABH + chipD + T.L * 0.7 + LABH + lhL, top0 = titleB + T.L * 2;
   let lastX, lastY;
-  if (compact) {
-    const rowH = lhL + 6, vx = A.x + P + Math.max(...rowsA.map((r) => labW(r[0]))) + T.L * 0.5;
-    let ay = A.y + A.h - P - rowH * 3 + 6;
-    if (tw(rowsA[0][1], T.L) > A.x + A.w - P - vx) rowsA[0][1] = `${keyLabel(today).replace(" 밤", "")}, ${closesIn()} 남음`;
-    for (const [l, v, col] of rowsA) { lab(l, A.x + P, ay + (T.L - 13) / 2); txt(fitText(v, A.x + A.w - P - vx, T.L), vx, ay, { size: T.L, color: col }); lastX = vx; lastY = ay; ay += rowH; }
-  } else {
-    let ay = A.y + A.h - P - stackH + (lhL - T.L);
-    rowsA.forEach(([l, v, col], i) => { ay += lab(l, A.x + P, ay); txt(fitText(v, A.w - P * 2, T.L), A.x + P, ay, { size: T.L, color: col }); lastX = A.x + P; lastY = ay; ay += lhL + (i < 2 ? gap : 0); });
+  if (A.y + A.h - P - groupH > top0) {
+    let ay = A.y + A.h - P - groupH;
+    block(A.x + P, ay - T.L * 0.8, A.w - P * 2, 1, LINE);
+    ay += lab("깨어 있는 사람", A.x + P, ay); chips(A.x + P, ay + chipD / 2); ay += chipD + T.L * 0.7;
+    ay += lab("나", A.x + P, ay); txt(fitText(meVal, A.w - P * 2, T.L), A.x + P, ay, { size: T.L }); lastX = A.x + P; lastY = ay;
+  } else { // 화면이 낮으면 '라벨 옆에 내용' 두 줄
+    const rowH = Math.max(chipD, lhL) + 8, vx = A.x + P + Math.max(labW("깨어 있는 사람"), labW("나")) + T.L * 0.5;
+    let ay = A.y + A.h - P - rowH * 2 + 4;
+    block(A.x + P, ay - 10, A.w - P * 2, 1, LINE);
+    lab("깨어 있는 사람", A.x + P, ay + rowH / 2 - 8); chips(vx, ay + rowH / 2); ay += rowH;
+    lab("나", A.x + P, ay + rowH / 2 - 8); txt(fitText(meVal, A.x + A.w - P - vx, T.L), vx, ay + rowH / 2, { size: T.L, valign: CENTER }); lastX = vx; lastY = ay + rowH / 2 - T.L * 0.6;
   }
-  const chW = tw("바꾸기", T.L * 0.8, false, false, 0) ;
+  const chW = tw("바꾸기", T.L * 0.8, false, false, 0);
   if (lastX + tw(meVal, T.L) + T.L * 0.6 + chW < A.x + A.w - P) tag("바꾸기", lastX + tw(meVal, T.L) + T.L * 0.6, lastY + T.L * 0.12, { size: Math.round(T.L * 0.8), color: MUTE, fn: live ? () => (mine && mine.s === "break" && App.breakEnd ? App.go("break") : App.go("checkin")) : null });
 
   // D — 맨 위 판: 날짜 / 넣은 사람 / 곡 목록 (번호 · 사람 · 제목, 들은 곡만 제목)
@@ -1063,7 +1071,7 @@ function drawPanels(live) {
   if (fk && tracks.length) btn("속지 보기", D.x + D.w - P, D.y + P - 3, { size: 13, right: true, fill: PAPER, hover: LEMON, fn: live ? () => App.openLiner(fk, "home") : null });
   txt(fk === today ? "오늘 밤 판" : `${keyLabel(fk || today)}의 판`, D.x + P, dy, { size: T.M, w: 600 });
   const dy2 = dy + T.M * 1.4;
-  txt(`${Store.people(fk || today).join(", ")}  ·  ${tracks.length}곡`, D.x + P, dy2, { size: T.L, color: dim });
+  txt(`${tracks.length}곡`, D.x + P, dy2, { size: T.L, color: dim });
   // 곡 목록: 칸보다 길면 마우스 휠로 스크롤 (위아래 끝은 흐리게, 오른쪽에 가는 막대)
   const ly0 = dy2 + lhL + T.L * 0.8, listH = Math.max(0, D.y + D.h - P * 0.6 - ly0), fullH = tracks.length * lhL;
   const maxS = Math.max(0, fullH - listH);
@@ -1103,7 +1111,7 @@ function drawPanels(live) {
     const maxL = constrain(Math.floor((by - cy0 - lhL * 1.6) / (T.XL * T.lhXL)), 1, 3);
     const th = para(t.title, C.x + P, cy0, cw, T.XL, { color: PAPER, maxLines: maxL, lh: T.lhXL, w: 600 });
     const memo = (Store.status(today)[t.by] || {}).memo;
-    txt(fitText(`${t.by}  ·  ${keyLabel(t.from || App.playing.key)}  ·  ${App.playing.idx + 1}/${Store.tracks(App.playing.key).length}${memo && t.from === today ? `  ·  ${memo}` : ""}`, cw, T.L), C.x + P, cy0 + th + T.L * 0.35, { size: T.L, color: soft });
+    txt(fitText(`${t.by}  ·  ${App.playing.idx + 1}/${Store.tracks(App.playing.key).length}`, cw, T.L), C.x + P, cy0 + th + T.L * 0.35, { size: T.L, color: soft });
     // 음악이 나오는 동안 통통 튀는 점 다섯 개 (친구 색)
     if (App.sounding()) CONFIG.FRIENDS.forEach((f, i) => { const k = Math.abs(Math.sin(millis() * 0.006 + i * 1.3)); push(); noStroke(); fill(FRIEND_COL[f]); circle(C.x + C.w - P - (4 - i) * T.L * 0.9 - T.L * 0.3, C.y + P + 10 - k * 8, T.L * 0.55); pop(); });
     const o = { size: Math.round(T.L * 0.85), line: PAPER, color: PAPER, hover: LEMON }, d = Math.round(bh * 1.15), cyB = by + bh / 2;
@@ -1133,7 +1141,7 @@ function drawPanels(live) {
 
   // E — 영상 / 아래 두 칸: 왼쪽 음량 · 남은 곡 · 곡 넣기, 오른쪽 카메라
   const E = L.E, ew = E.w - P * 2, colGap = T.L, colW = (ew - colGap) / 2;
-  const grpE = LABH + lhL, below = grpE * 3 + T.L * 0.5 * 2;
+  const grpE = LABH + lhL, below = grpE * 2 + T.L * 0.5;
   let vh = Math.round((ew * 9) / 16);
   vh = Math.max(40, Math.min(vh, E.h - P * 2 - T.L * 0.8 - below));
   const vw = Math.round((vh * 16) / 9);
@@ -1147,12 +1155,8 @@ function drawPanels(live) {
   if (live) addHit({ x: lx - 8, y: vy - 12, w: vl + 16, h: 24 }, () => {}, (mx) => App.setVolume(((mx - lx) / vl) * 100));
   ey += lhL + T.L * 0.5;
   const cl = CONFIG.MAX_TRACKS_PER_NIGHT - Store.countBy(today, App.me), dot = T.L * 0.6;
-  ey += lab("오늘 넣을 수 있는 곡", lx, ey);
+  ey += lab("곡 넣기 · 유튜브 링크 ⌘V", lx, ey);
   for (let i = 0; i < CONFIG.MAX_TRACKS_PER_NIGHT; i++) { push(); noStroke(); fill(i < cl ? TANG : GREY); circle(lx + dot / 2 + i * dot * 1.6, ey + T.L * 0.55, dot); pop(); }
-  txt(`${cl}곡`, lx + CONFIG.MAX_TRACKS_PER_NIGHT * dot * 1.6 + T.L * 0.3, ey, { size: T.L, w: 600 });
-  ey += lhL + T.L * 0.5;
-  ey += lab("곡 넣기", lx, ey);
-  txt("유튜브 링크를 ⌘V", lx, ey, { size: T.L });
   const camY = top2 + lab("카메라", rx, top2), camH = Math.min(below - LABH, colW * 0.75), camW = camH / 0.75;
   if (Hand.camOn) {
     drawCamera(rx, camY, camW, camH);
@@ -1241,7 +1245,7 @@ function drawPickOverlay(live) {
   tag("← 돌아가기", P, P, { size: T.L, fn: live ? () => App.go("home") : null });
   if (fk) {
     txt(fk === nightKeyOf() ? "오늘 밤 판" : `${keyLabel(fk)}의 판`, P, P + lhL * 2, { size: T.L });
-    txt(`${Store.people(fk).join(", ")}  ·  ${Store.tracks(fk).length}곡`, P, P + lhL * 3, { size: T.L, color: soft });
+    txt(`${Store.tracks(fk).length}곡`, P, P + lhL * 3, { size: T.L, color: soft });
   }
   // 왼쪽: 지금 나오는 곡 + 일시정지 · 다음 곡 (한 번 틀면 멈출 수 없던 문제)
   const nt = App.playing && Store.tracks(App.playing.key)[App.playing.idx];
@@ -1266,20 +1270,21 @@ function drawPickOverlay(live) {
     if (paid) {
       txt("켜기", cx + cw / 2, cy + ch / 2, { size: T.L, align: CENTER, valign: CENTER, color: live && inR(r, mouseX, mouseY) ? TANG : INK });
       if (live) addHit(r, () => App.toggleCam());
-    } else txt("동전을 넣으면\n켤 수 있어요", cx + cw / 2, cy + ch / 2 - 10, { size: 12, w: 500, ls: 0.04, lh: 1.6, align: CENTER, valign: CENTER, color: MUTE });
+    } else txt("동전이 필요해요", cx + cw / 2, cy + ch / 2, { size: 12, w: 500, align: CENTER, valign: CENTER, color: MUTE });
   }
   const F2 = Hand.flash, hot = (t) => F2.type === t && millis() - F2.at < 700, sl = T.S * 1.6, hc = paid && Hand.camOn ? INK : soft;
   // 손동작 두 가지 (카메라 칸 너비 안에서)
-  txt("손바닥 펴서 쓸기 — 판 돌리기", cx, ly - sl * 3 - 4, { size: T.S, color: hot("swipe") ? TANG : hc });
-  txt("OK 손 잠깐 — 맨 위 판 듣기", cx, ly - sl * 2 - 4, { size: T.S, color: hot("pick") ? TANG : hc });
-  txt("주먹 — 멈추기 · 다시 듣기", cx, ly - sl - 4, { size: T.S, color: hot("grab") ? TANG : hc });
+  if (Hand.camOn) {
+    txt("손바닥 펴서 쓸기 — 판 돌리기", cx, ly - sl * 3 - 4, { size: T.S, color: hot("swipe") ? TANG : hc });
+    txt("OK 손 잠깐 — 맨 위 판 듣기", cx, ly - sl * 2 - 4, { size: T.S, color: hot("pick") ? TANG : hc });
+    txt("주먹 — 멈추기 · 다시 듣기", cx, ly - sl - 4, { size: T.S, color: hot("grab") ? TANG : hc });
+  }
   // 오른쪽: 동전 넣는 곳 (넣으면 구멍에 불이 들어오고 남은 동전 수가 보임)
   const sp = coinSpot();
   if (sp) {
     const pl = sp.plate;
     block(pl.x, pl.y, pl.w, pl.h, PAPER);
     block(pl.x + pl.w / 2 - pl.w * 0.08, pl.y + pl.h * 0.18, pl.w * 0.16, pl.h * 0.42, App.coin.held && App.coin.over ? TANG : paid ? LEMON : INK);
-    txt(paid ? `동전 ${App.credit}` : "동전 넣는 곳", pl.x + pl.w / 2, pl.y + pl.h * 0.74, { size: 12, w: 500, ls: 0.04, align: CENTER, color: INK });
   }
   if (!live || !paid) return; // 동전을 넣기 전엔 판·곡을 누를 수 없음
   const s = App.view.s;
@@ -1304,7 +1309,7 @@ function coinSpot() {
   if (App.page === "pick" && App.zoom > 0.98) {
     const pw = Math.round(T.L * 4), ph = Math.round(T.L * 7.5), plate = { x: width - P - pw, y: height / 2 - ph / 2, w: pw, h: ph };
     const paid = (App.credit || 0) > 0;
-    return { d, home: { x: width - P - pw / 2, y: height - P - d / 2 - T.L }, slot: { x: plate.x - 16, y: plate.y - 16, w: pw + 32, h: ph + 32, cx: plate.x + pw / 2, cy: plate.y + ph * 0.18 }, plate, caption: paid ? "" : "동전을 넣으면\n판을 돌리고 고를 수 있어요", hide: paid };
+    return { d, home: { x: width - P - pw / 2, y: height - P - d / 2 - T.L }, slot: { x: plate.x - 16, y: plate.y - 16, w: pw + 32, h: ph + 32, cx: plate.x + pw / 2, cy: plate.y + ph * 0.18 }, plate, caption: paid ? "" : "동전을 넣어 주세요", hide: paid };
   }
   return null;
 }
@@ -1354,9 +1359,10 @@ function drawTicker() {
   if (a < 0.01) return;
   const today = nightKeyOf(), st = Store.status(today), awake = Store.awake(today);
   const t = App.playing && Store.tracks(App.playing.key)[App.playing.idx];
-  const bits = [Cloud.on ? (Cloud.connected ? `● 실시간 연결됨 · 깨어 있는 사람 ${awake.length}명` : "○ 연결 끊김 — 다시 잇는 중") : "이 브라우저에만 저장 중", `${keyLabel(today)}`, ...awake.map((f) => `${f} ${st[f] ? STATUS[st[f].s] : "작업 중"}${st[f] && st[f].memo ? ` — ${st[f].memo}` : ""}`), `새벽 5시까지 ${closesIn()}`];
-  if (!awake.length) bits.splice(2, 0, "아직 아무도 없어요");
-  if (t) bits.push(`지금 ${t.title} — ${t.by}`);
+  const bits = awake.map((f) => `${f}  ${st[f] && st[f].memo ? st[f].memo : st[f] ? STATUS[st[f].s] : "작업 중"}`);
+  if (t) bits.push(`♪ ${t.title}`);
+  if (Cloud.on && !Cloud.connected) bits.unshift("연결 끊김 — 다시 잇는 중");
+  if (!bits.length) bits.push("All-Nighter Jukebox");
   const unit = bits.join("     ✦     ") + "     ✦     ";
   const c = drawingContext; c.save(); c.globalAlpha *= a;
   const y = height - TICKER;
