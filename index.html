@@ -462,6 +462,7 @@
       //   soon   : true면 아직 준비 중 (클릭 안 됨)
       //   video  : 작동 영상. 유튜브 주소(https://youtu.be/...)나 폴더 안 파일 이름. 있으면 'Video' 탭이 생김
       //   pdf    : 발표 자료 PDF (폴더 안). 있으면 'Slides' 탭이 생김
+      //   doc    : 설명 페이지 (폴더 안 html). 있으면 'Docs' 탭이 생기고, 카드를 누르면 이게 먼저 열림
       // =====================================================
       const WORKS = [
         { num: "01", title: "Dynamic Balance", folder: "01 Dynamic Balance" },
@@ -476,8 +477,9 @@
           title: "All-Nighter Jukebox",
           folder: "04 All-Nighter Jukebox",
           // 폴더 안에 함께 넣는 파일. 없는 건 지우면 그 탭도 사라짐
-          video: "https://youtu.be/DzVI5R4IPX8?si=a2jBolSVFGfcJv1j", //  작동 영상 (유튜브 주소 또는 폴더 안 파일 이름)
+          // video: 작동 영상은 Docs 페이지 안에 있어서 탭은 뺌 (다시 넣으려면 이 줄에 video: "유튜브 주소" 추가)
           pdf: "presentation.pdf", //  발표 자료
+          doc: "documentation.html", //  설명 페이지 (컨셉 · 화면 · 피드백 · 영상)
         },
       ];
 
@@ -504,16 +506,21 @@
         grid.appendChild(card);
       });
 
-      // 과제 열기 — view: "web"(웹페이지) · "video"(영상) · "slides"(발표 PDF)
-      function openHomework(i, view = "web") {
+      // 과제 열기 — view: "docs"(설명 페이지) · "web"(웹페이지) · "video"(영상) · "slides"(발표 PDF)
+      //   view를 안 정하면 설명 페이지가 있는 과제는 설명부터, 없으면 웹페이지
+      function openHomework(i, view) {
         current = i;
         const w = WORKS[i];
+        if (!view) view = w.doc ? "docs" : "web";
+        if (view === "docs" && !w.doc) view = "web";
         const frame = document.getElementById("frame");
         const video = document.getElementById("video");
         if (view === "video" && !w.video) view = "web";
         if (view === "slides" && !w.pdf) view = "web";
         // 탭: 자료가 둘 이상일 때만 보임
-        const views = [["web", "Web"]];
+        const views = [];
+        if (w.doc) views.push(["docs", "Docs"]);
+        views.push(["web", "Web"]);
         if (w.video) views.push(["video", "Video"]);
         if (w.pdf) views.push(["slides", "Slides"]);
         const tabs = document.getElementById("tabs");
@@ -534,7 +541,9 @@
           video.pause();
           video.removeAttribute("src");
           video.load();
-          frame.src = `https://www.youtube.com/embed/${yt}?rel=0&modestbranding=1&playsinline=1`;
+          // 유튜브는 '어느 사이트에서 트는지'를 알아야 재생해요 (없으면 '동영상 플레이어 구성 오류')
+          frame.referrerPolicy = "strict-origin-when-cross-origin";
+          frame.src = `https://www.youtube.com/embed/${yt}?rel=0&modestbranding=1&playsinline=1&origin=${encodeURIComponent(location.origin)}`;
         } else if (view === "video") {
           frame.src = "about:blank";
           video.src = w.folder + "/" + w.video;
@@ -543,7 +552,13 @@
           video.removeAttribute("src");
           video.load();
           frame.src =
-            w.folder + "/" + (view === "slides" ? w.pdf : "index.html");
+            w.folder +
+            "/" +
+            (view === "slides"
+              ? w.pdf
+              : view === "docs"
+                ? w.doc
+                : "index.html");
           frame.onload = (e) => e.target.focus();
         }
         document.getElementById("now").textContent = w.num + " — " + w.title;
@@ -551,7 +566,7 @@
         history.replaceState(
           null,
           "",
-          "#" + w.num + (view === "web" ? "" : "-" + view),
+          "#" + w.num + (view === (w.doc ? "docs" : "web") ? "" : "-" + view),
         ); // 새로고침해도 이 화면이 열림
       }
 
@@ -583,10 +598,10 @@
       }
 
       // 주소에 #02 처럼 번호가 있으면 그 과제를 바로 연다
-      // 주소 예: #04 (웹페이지), #04-video (영상), #04-slides (발표 자료)
+      // 주소 예: #04 (설명 페이지가 있으면 설명, 없으면 웹페이지), #04-web, #04-video, #04-slides, #04-docs
       const [hNum, hView] = location.hash.slice(1).split("-");
       const start = WORKS.findIndex((w) => w.num === hNum);
-      if (start >= 0 && !WORKS[start].soon) openHomework(start, hView || "web");
+      if (start >= 0 && !WORKS[start].soon) openHomework(start, hView);
     </script>
   </body>
 </html>
